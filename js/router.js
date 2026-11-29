@@ -19,7 +19,7 @@ async function accountView() {
     css.href = './assets/account.css';
     document.head.append(css);
     accountElement = wrapper;
-    await import('./pages/account.js');
+    await import('./controllers/account.js');
     return wrapper;
   })();
   return accountLoading;
@@ -53,6 +53,7 @@ document.addEventListener('click', event => {
   const url = new URL(link.href, location.href);
   if (url.origin !== location.origin || url.pathname !== location.pathname) return;
   if (url.href === location.href) return;
+  if (url.search !== location.search) return;
   event.preventDefault();
   navigate(url.pathname + url.search + url.hash);
 });

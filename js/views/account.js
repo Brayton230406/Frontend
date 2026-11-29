@@ -1,0 +1,99 @@
+export default `
+    <p class="account-status" role="status">{{ busy ? 'Procesando…' : status }}</p>
+    <div v-if="!signedIn" class="account-auth">
+      <div class="account-auth-image" aria-hidden="true"></div>
+      <section class="account-auth-content" aria-labelledby="access-title">
+      <h2 id="access-title">{{ mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta' }}</h2>
+      <p class="account-muted">Guarda tu carrito y consulta tus pedidos desde tu cuenta.</p>
+      <form v-if="mode === 'login'" key="login" @submit.prevent="login">
+        <label>Usuario o correo <input name="identifier" required autocomplete="username"></label>
+        <label>Contraseña <input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="account-primary" :disabled="busy">Iniciar sesión</button>
+        <button type="button" :disabled="busy" @click="mode = 'register'">Crear cuenta</button>
+      </form>
+      <form v-else key="register" @submit.prevent="register">
+        <label>Nombre de usuario <input name="nombre_usuario" required minlength="3" maxlength="60" autocomplete="username"></label>
+        <label>Nombre completo <input name="nombre" required maxlength="160" autocomplete="name"></label>
+        <label>Correo <input name="correo" required type="email" maxlength="254" autocomplete="email"></label>
+        <label>Teléfono <input name="telefono" type="tel" maxlength="30" autocomplete="tel"></label>
+        <label>Contraseña <input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+        <label class="account-check"><input name="mayor_edad" type="checkbox" required> Declaro ser mayor de edad.</label>
+        <label class="account-check"><input name="acepta_terminos" type="checkbox" required> Acepto que la tienda use mis datos de contacto para gestionar mis pedidos.</label>
+        <button class="account-primary" :disabled="busy">Registrarme</button>
+        <button type="button" :disabled="busy" @click="mode = 'login'">Volver al inicio de sesión</button>
+      </form>
+      </section>
+    </div>
+    <template v-else>
+      <div class="account-welcome">
+        <div><p class="account-role">{{ isAdmin ? 'Administración' : 'Cuenta de cliente' }}</p><h2>Hola, {{ user.nombre }}</h2><p>{{ user.correo }}</p></div>
+        <button :disabled="busy" @click="logout">Cerrar sesión</button>
+      </div>
+      <nav class="account-navigation" aria-label="Secciones de tu cuenta">
+        <button v-if="isCustomer" :aria-pressed="activePanel === 'pedidos'" @click="panel = 'pedidos'">Mis pedidos</button>
+        <button v-if="isAdmin" :aria-pressed="activePanel === 'inventario'" @click="panel = 'inventario'">Inventario</button>
+        <button v-if="isAdmin" :aria-pressed="activePanel === 'operaciones'" @click="panel = 'operaciones'">Operaciones</button>
+        <button v-if="isAdmin" :disabled="busy" @click="openProducts">Productos y precios</button>
+        <button v-if="isAdmin" :aria-pressed="activePanel === 'registros'" @click="panel = 'registros'">Tablas</button>
+        <button :aria-pressed="activePanel === 'seguridad'" @click="panel = 'seguridad'">Seguridad</button>
+      </nav>
+      <section v-if="isCustomer && activePanel === 'pedidos'" id="pedidos" class="account-panel">
+        <h2>Mis pedidos</h2>
+        <div v-if="!orders.length" class="account-empty"><p>Aún no tienes pedidos.</p><a class="text-link" href="./#catalogo">Explorar el catálogo →</a></div>
+        <ul v-else class="account-orders">
+          <li v-for="entry in orders" :key="entry.id_pedido">
+            <div><strong>Pedido #{{ entry.id_pedido }}</strong><p>{{ new Date(entry.fecha).toLocaleDateString('es-EC') }} · USD {{ entry.subtotal }}</p></div>
+            <span class="account-order-state">{{ entry.estado }}</span>
+            <div class="account-order-actions"><button :disabled="busy" @click="openOrder(entry.id_pedido)">Ver detalle</button>
+            <button v-if="entry.estado === 'Pendiente'" :disabled="busy" @click="cancel(entry.id_pedido)">Cancelar</button></div>
+          </li>
+        </ul>
+        <order-detail v-if="order" :order="order" />
+      </section>
+      <inventory-panel v-if="isAdmin && activePanel === 'inventario'" />
+      <div v-if="isAdmin && activePanel === 'operaciones'" class="account-panel">
+        <operations-panel :busy="busy" @submit="operate"/>
+      </div>
+      <section v-if="isAdmin && definition && activePanel === 'registros'" class="account-panel">
+        <h2>{{ selected === 'producto' ? 'Productos y precios' : 'Administración' }}</h2>
+        <label>Tabla <select v-model="selected" :disabled="busy" @change="run(() => loadTable())">
+          <option v-for="table in tables" :key="table.name">{{ table.name }}</option>
+        </select></label>
+        <p>{{ total }} registros</p><p v-for="relation in definition.references" :key="relation.column"><small>{{relation.column}} → {{relation.table}}.{{relation.target}}</small></p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th v-for="column in definition.columns" :key="column.name">{{ column.name }}</th><th>Acciones</th></tr></thead>
+            <tbody><tr v-for="row in rows" :key="JSON.stringify(definition.primaryKey.map(key => row[key]))">
+              <td v-for="column in definition.columns" :key="column.name">{{ row[column.name] }}</td>
+              <td v-if="!definition.readonly">
+                <button :disabled="busy" @click="edit(row)">Editar</button>
+                <button :disabled="busy" @click="remove(row)">Eliminar</button>
+              </td><td v-else>Solo lectura</td>
+            </tr></tbody>
+          </table>
+        </div>
+        <button :disabled="busy || offset === 0" @click="run(() => loadTable(offset - limit))">Anterior</button>
+        <button :disabled="busy || offset + limit >= total" @click="run(() => loadTable(offset + limit))">Siguiente</button>
+        <form v-if="!definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
+          <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
+          <label v-for="column in editorColumns" :key="column.name">{{ selected === 'producto' ? productLabels[column.name] : column.name }}
+            <select v-if="selected === 'producto' && productOptions[column.name]" required v-model="editor[column.name]" :disabled="busy"><option value="" disabled>Seleccionar</option><option v-for="item in productOptions[column.name]" :key="item[column.name]" :value="item[column.name]">{{item.nombre}}</option></select>
+            <input v-else-if="selected === 'producto' && column.name === 'precio_base'" type="number" min="0" step="0.01" required v-model="editor.precio_base" :disabled="busy">
+            <select v-else-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
+            <input v-else v-model="editor[column.name]" :disabled="busy" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
+          </label>
+          <button :disabled="busy">Guardar</button>
+          <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
+        </form>
+      </section>
+      <section v-if="activePanel === 'seguridad'" class="account-panel">
+        <h2>Seguridad</h2>
+        <form @submit.prevent="changePassword">
+          <label>Contraseña actual <input name="actual" type="password" autocomplete="current-password" required></label>
+          <label>Nueva contraseña <input name="nueva" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+          <label>Confirma la nueva contraseña <input name="confirmacion" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+          <button class="account-primary" :disabled="busy">Actualizar contraseña</button>
+        </form>
+      </section>
+    </template>
+  `;

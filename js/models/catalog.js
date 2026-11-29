@@ -1,4 +1,4 @@
-import { request } from './services/api.js';
+import { request } from '../services/api.js';
 
 export async function loadProducts({offset = 0, q, category, occasion, budget, sort} = {}) {
   const params = new URLSearchParams({limit:'10',offset:String(offset)});

@@ -1,5 +1,5 @@
 import { ref, computed, onMounted, watch } from '../../vendor/vue.js';
-import { loadProducts } from '../repo.js';
+import { loadProducts } from '../models/catalog.js';
 import { request } from '../services/api.js';
 
 async function allRecords(table) {

@@ -1,4 +1,4 @@
-import { STORAGE_KEY, readStoredCart, persistCart } from './storage.js';
+import { STORAGE_KEY, readStoredCart, persistCart } from '../storage.js';
 export { STORAGE_KEY };
 export const MAX_QUANTITY = 99;
 export const readCart = readStoredCart;

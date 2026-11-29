@@ -1,0 +1,187 @@
+import template from '../views/account.js';
+import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
+import InventoryPanel from '../components/inventory-panel.js';
+import OperationsPanel from '../components/operations-panel.js';
+import * as adminService from '../services/admin.service.js';
+import OrderDetail from '../components/order-detail.js';
+import { getToken, setToken, request } from '../services/api.js';
+
+createApp({
+  components: { OrderDetail, OperationsPanel, InventoryPanel },
+  setup() {
+    const user = ref(null);
+    const busy = ref(false);
+    const status = ref('');
+    const mode = ref('login');
+    const panel = ref('inventario');
+    const signedIn = computed(() => Boolean(user.value));
+    const isCustomer = computed(() => user.value?.roles.includes('cliente'));
+    const isAdmin = computed(() => user.value?.roles.includes('administrador'));
+    const activePanel = computed(() => panel.value === 'pedidos' && !isCustomer.value ? 'inventario' : panel.value);
+    const orders = ref([]);
+    const order = ref(null);
+    const tables = ref([]);
+    const selected = ref('');
+    const definition = computed(() => tables.value.find(table => table.name === selected.value));
+    const rows = ref([]);
+    const total = ref(0);
+    const offset = ref(0);
+    const editKey = ref(null);
+    const editor = ref({});
+    const editorColumns = computed(()=>definition.value?.columns.filter(c=>!c.generated && (!editKey.value || !definition.value.primaryKey.includes(c.name))) || []);
+    const limit = 25;
+
+    async function run(work) {
+      if (busy.value) return;
+      busy.value = true;
+      status.value = '';
+      try { await work(); }
+      catch (error) {
+        if (error.status === 401 && !getToken()) user.value = null;
+        status.value = error.message;
+      } finally { busy.value = false; }
+    }
+
+    async function loadAccount() {
+      const {data} = await request('/auth/me');
+      user.value = data;
+      const section = location.hash.slice(1);
+      panel.value = isCustomer.value && (section === 'pedidos' || !isAdmin.value) ? 'pedidos' : 'inventario';
+      if (isCustomer.value) await loadOrders();
+      if (data.roles.includes('administrador')) {
+        tables.value = (await request('/admin/esquema')).data;
+        selected.value = tables.value[0].name;
+        await loadTable();
+      }
+    }
+    async function loadOrders() { orders.value = (await request('/pedidos/mis-pedidos')).data; }
+    function login(event) {
+      const body = Object.fromEntries(new FormData(event.target));
+      return run(async () => {
+        const {data} = await request('/auth/login', {method:'POST', body});
+        setToken(data.token);
+        if (data.user.roles.includes('cliente') && new URLSearchParams(location.search).get('desde') === 'tienda') {
+          location.assign('./#catalogo');
+          return;
+        }
+        await loadAccount();
+      });
+    }
+    function register(event) {
+      const body = Object.fromEntries(new FormData(event.target));
+      body.mayor_edad = body.mayor_edad === 'on';
+      body.acepta_terminos = body.acepta_terminos === 'on';
+      return run(async () => {
+        await request('/auth/registro', {method:'POST', body});
+        mode.value = 'login';
+        status.value = 'Cuenta creada. Ya puedes iniciar sesión.';
+      });
+    }
+    function logout() {
+      return run(async () => {
+        await request('/auth/logout', {method:'POST'});
+        setToken(null);
+        user.value = null;
+        orders.value = [];
+        order.value = null;
+        tables.value = [];
+        rows.value = [];
+      });
+    }
+    function changePassword(event) {
+      const form = event.currentTarget;
+      const body = Object.fromEntries(new FormData(form));
+      return run(async () => {
+        if (body.nueva !== body.confirmacion) throw new Error('Las contraseñas nuevas deben coincidir.');
+        await request('/auth/contrasena', { method:'PUT', body: { actual:body.actual, nueva:body.nueva } });
+        form.reset();
+        status.value = 'Contraseña actualizada. Se cerraron tus otras sesiones.';
+      });
+    }
+    function openOrder(id) {
+      return run(async () => { order.value = (await request('/pedidos/' + id)).data; });
+    }
+    function cancel(id) {
+      if (!window.confirm('¿Cancelar el pedido #' + id + '?')) return;
+      return run(async () => {
+        await request('/pedidos/' + id + '/cancelacion', {method:'POST'});
+        order.value = null;
+        await loadOrders();
+        status.value = 'Pedido cancelado.';
+      });
+    }
+    const productOptions = ref({});
+    const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
+    async function options(table) {
+      const rows = [];
+      let total;
+      do {
+        const result = await request('/admin/' + table + '?limit=100&offset=' + rows.length);
+        rows.push(...result.data);
+        total = result.meta.total;
+        if (!result.data.length) break;
+      } while (rows.length < total);
+      return rows;
+    }
+    function openProducts() {
+      return run(async () => {
+        selected.value = 'producto';
+        panel.value = 'registros';
+        await loadTable();
+      });
+    }
+    async function loadTable(next = 0) {
+      if (selected.value === 'producto') {
+        const [brands, sizes] = await Promise.all([options('marca'), options('presentacion')]);
+        productOptions.value = {id_marca:brands, id_presentacion:sizes};
+      }
+      const result = await request(`/admin/${selected.value}?limit=${limit}&offset=${next}`);
+      rows.value = result.data;
+      total.value = result.meta.total;
+      offset.value = next;
+      edit(null);
+    }
+    function edit(row) {
+      const table = definition.value;
+      editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
+      const columns = table.columns.filter(column=>!column.generated && (!row || !table.primaryKey.includes(column.name)));
+      editor.value=Object.fromEntries(columns.map(column=>[column.name,row ? row[column.name] : '']));
+    }
+    function save() {
+      return run(async () => {
+        const data={};
+        for(const column of editorColumns.value) {
+          let value=editor.value[column.name];
+          if(value==='' || value==null){if(editKey.value)data[column.name]=null;continue;}
+          if(column.type==='BOOLEAN')value=value===true || value==='true';
+          data[column.name]=value;
+        }
+        const method = editKey.value ? 'PATCH' : 'POST';
+        await request('/admin/' + selected.value, {method, body: editKey.value ? {key:editKey.value, data} : data});
+        await loadTable(offset.value);
+        status.value = 'Registro guardado.';
+      });
+    }
+    function remove(row) {
+      if (!window.confirm('¿Eliminar ' + (row.nombre || 'este registro') + '?')) return;
+      return run(async () => {
+        const key = Object.fromEntries(definition.value.primaryKey.map(name => [name, row[name]]));
+        await request('/admin/' + selected.value, {method:'DELETE', body:{key}});
+        await loadTable(rows.value.length === 1 ? Math.max(0, offset.value - limit) : offset.value);
+        status.value = 'Registro eliminado.';
+      });
+    }
+    function operate({name,data}) {
+      return run(async()=>{
+        await adminService.operate(name,data);
+        await loadTable(offset.value);
+        if(user.value.roles.includes('cliente'))await loadOrders();
+        status.value = 'Operación completada.';
+      });
+    }
+    onMounted(() => { if (getToken()) run(loadAccount); });
+    return {openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+      editor,editorColumns,editKey,login,register,logout,openOrder,cancel,run,loadTable,edit,save,remove,operate};
+  },
+  template,
+}).mount('#account');

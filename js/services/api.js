@@ -3,10 +3,11 @@ export function setToken(token) {
   if (token) sessionStorage.setItem('michoks.session', token);
   else sessionStorage.removeItem('michoks.session');
 }
+const apiBase = ['localhost','127.0.0.1'].includes(location.hostname) ? '/api/v1' : 'https://michoks-web.onrender.com/api/v1';
 export async function request(path, { method = 'GET', body } = {}) {
   const token = getToken();
   let response;
-  try { response = await fetch('https://michoks-web.onrender.com/api/v1' + path, {
+  try { response = await fetch(apiBase + path, {
     method,
     cache:'no-store',
     signal:AbortSignal.timeout(15000),

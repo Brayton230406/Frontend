@@ -2,12 +2,12 @@ import { initMotion } from './motion.js';
 import { confirmAge } from './age.js';
 import { initPWA } from './pwa.js';
 import { initNavigation } from './navigation.js';
-import { loadProducts, loadCategories, loadProduct } from './repo.js';
+import { loadProducts, loadCategories, loadProduct } from './models/catalog.js';
 import { getToken } from './services/api.js';
 import { getCart } from './services/orders.service.js';
 import { readLegacyCart } from './storage.js';
 import { me } from './services/auth.service.js';
-import { initView } from './view.js';
+import { initView } from './controllers/store.js';
 
 async function start() {
   try {

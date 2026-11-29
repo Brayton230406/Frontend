@@ -28,7 +28,7 @@ app.use('/api', (req, res) => {
 });
 app.get('/vendor/vue.js', (req, res) => res.sendFile(require.resolve('vue/dist/vue.esm-browser.prod.js')));
 app.get(['/','/index.html','/cuenta'], (req, res) => res.sendFile(path.join(root, 'index.html')));
-app.get('/cuenta-contenido', (req, res) => res.sendFile(path.join(root, 'cuenta.html')));
+app.get(['/cuenta-contenido', '/cuenta.html'], (req, res) => res.sendFile(path.join(root, 'cuenta.html')));
 for (const dir of ['assets','js']) app.use('/' + dir, express.static(path.join(root, dir), { dotfiles: 'deny', index: false }));
 for (const file of ['sw.js','manifest.webmanifest']) app.get('/' + file, (req, res) => res.sendFile(path.join(root, file)));
 const port = Number(process.env.FRONTEND_PORT || 5173);

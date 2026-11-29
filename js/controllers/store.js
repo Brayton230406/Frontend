@@ -1,11 +1,12 @@
-import { loadProducts, loadProduct } from './repo.js';
-import { getCart, putCart } from './services/orders.service.js';
-import { getToken, request } from './services/api.js';
-import { removeLegacyCart } from './storage.js';
-import { revealElements } from './motion.js';
-import { money, normalize, categoryClass, productPhoto, escapeHTML, trapDialogFocus } from './components.js';
-import { rules, showFieldError } from './validation.js';
-import { MAX_QUANTITY, cartEntries, cartTotalValue, setQuantity, removeProduct, restoreProducts } from './cart.js';
+import { productCard, cartLine, recommendation, productDetail } from '../views/catalog.js';
+import { loadProducts, loadProduct } from '../models/catalog.js';
+import { getCart, putCart } from '../services/orders.service.js';
+import { getToken, request } from '../services/api.js';
+import { removeLegacyCart } from '../storage.js';
+import { revealElements } from '../motion.js';
+import { money, normalize, categoryClass, productPhoto, escapeHTML, trapDialogFocus } from '../components.js';
+import { rules, showFieldError } from '../validation.js';
+import { MAX_QUANTITY, cartEntries, cartTotalValue, setQuantity, removeProduct, restoreProducts } from '../models/cart.js';
 
 
 
@@ -118,7 +119,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
   }
   function renderProducts() {
     const visible = state.pageProducts;
-    productGrid.innerHTML = visible.map((product) => `<article class="product-card"><div class="product-card-image ${categoryClass(product)}">${productPhoto(product)}${/^\d+\s*×/.test(product.size) ? `<span class="pack-badge">${escapeHTML(product.size.split('×')[0].trim())} PACK</span>` : ''}<button class="quick-view" type="button" aria-haspopup="dialog" aria-controls="product-dialog" aria-label="Vista rápida: ${escapeHTML(product.name)}" data-view-product="${product.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div><p class="product-category">${escapeHTML(product.category)}</p><h3>${escapeHTML(product.name)}</h3><div class="product-meta"><strong class="product-price">${money(product.price)}</strong><span class="product-size">${escapeHTML(product.size)}</span></div><button class="add-product" type="button" aria-label="Añadir al carrito: ${escapeHTML(product.name)}" data-add-product="${product.id}">Añadir al carrito <span aria-hidden="true">+</span></button></article>`).join('');
+    productGrid.innerHTML = visible.map(productCard).join('');
     if (performance.getEntriesByName('michoks-catalog-start').length && !performance.getEntriesByName('michoks-catalog-ready').length) {
       performance.mark('michoks-catalog-ready');
       const measurement = performance.measure('michoks-catalog-initial', 'michoks-catalog-start', 'michoks-catalog-ready');
@@ -160,7 +161,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     document.querySelector('#clear-cart').hidden = entries.length === 0;
     document.querySelector('.cart-button').setAttribute('aria-label', `Abrir carrito, ${units} ${units === 1 ? 'unidad' : 'unidades'}`);
     document.querySelector('#cart-undo').hidden = removedCart === null;
-    if (!preserveRows) cartItems.innerHTML = entries.length ? entries.map(({ product, quantity }) => `<article class="cart-line"><div class="cart-line-image product-card-image ${categoryClass(product)}">${productPhoto(product)}</div><div class="cart-line-info"><p class="cart-category">${escapeHTML(product.category)} <span>· ${escapeHTML(product.size)}</span></p><h3>${escapeHTML(product.name)}</h3><p class="unit-price">${money(product.price)} por unidad</p><div class="cart-line-actions"><div class="quantity-controls"><button type="button" aria-label="Reducir ${escapeHTML(product.name)}" data-decrease="${product.id}">−</button><input type="number" min="1" max="99" step="1" inputmode="numeric" value="${quantity}" aria-describedby="quantity-${product.id}-error" aria-label="Cantidad de ${escapeHTML(product.name)}" id="quantity-${product.id}" data-quantity="${product.id}"><button type="button" aria-label="Aumentar ${escapeHTML(product.name)}" data-increase="${product.id}" ${quantity >= stockLimit(product) ? 'disabled' : ''}>+</button></div><p id="quantity-${product.id}-error" class="field-error" aria-live="polite"></p><button class="remove-product" type="button" aria-label="Eliminar ${escapeHTML(product.name)}" data-remove="${product.id}">Eliminar</button></div></div><strong class="line-price">${money(Math.round(product.price * 100) * quantity / 100)}</strong></article>`).join('') : '<div class="cart-empty"><div class="empty-emblem" aria-hidden="true">M<span>✦</span></div><p class="eyebrow">LOS BUENOS MOMENTOS EMPIEZAN AQUÍ</p><h3>Un carrito vacío.<br>Mil buenos planes.</h3><p>Encuentra esa botella que va contigo.<br>Nosotros te ayudamos con el resto.</p><button class="primary-button" type="button" data-discover-catalog>Descubrir el catálogo <span aria-hidden="true">↗</span></button></div>';
+    if (!preserveRows) cartItems.innerHTML = entries.length ? entries.map(entry => cartLine(entry, stockLimit(entry.product))).join('') : '<div class="cart-empty"><div class="empty-emblem" aria-hidden="true">M<span>✦</span></div><p class="eyebrow">LOS BUENOS MOMENTOS EMPIEZAN AQUÍ</p><h3>Un carrito vacío.<br>Mil buenos planes.</h3><p>Encuentra esa botella que va contigo.<br>Nosotros te ayudamos con el resto.</p><button class="primary-button" type="button" data-discover-catalog>Descubrir el catálogo <span aria-hidden="true">↗</span></button></div>';
     document.querySelector('#cart-subtotal').textContent = money(cartTotalValue(entries));
     document.querySelector('#mobile-cart-total').textContent = money(cartTotalValue(entries));
     document.querySelector('#cart-mobile-summary').hidden = !entries.length;
@@ -273,7 +274,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
   function openProduct(id) {
     const product = products.find((item) => item.id === id);
     if (!product) return;
-    dialogContent.innerHTML = `<div class="dialog-layout"><div class="dialog-main-image product-card-image ${categoryClass(product)}" id="dialog-main-image">${productPhoto(product)}</div><div class="dialog-info"><p class="eyebrow">${escapeHTML(product.category)} · ${escapeHTML(product.size)}</p><h2 id="detail-title">${escapeHTML(product.name)}</h2><p>${escapeHTML(product.description)}</p><strong class="dialog-price">${money(product.price)}</strong><p>${stockLimit(product) ? 'Disponible' : 'Agotado'}</p>${product.image ? `<div class="dialog-gallery" role="group" aria-label="Ver fotografía del producto">${['Botella completa', 'Ampliar etiqueta'].map((label, index) => `<button type="button" class="dialog-thumb ${index === 0 ? 'is-selected' : ''} product-card-image ${categoryClass(product)} view-${index}" aria-label="${label}" aria-pressed="${index === 0}" data-dialog-image="${index}"><span>${label}</span></button>`).join('')}</div>` : ''}${stockLimit(product) && (!isAdmin || isCustomer) ? `<button class="primary-button w-full" type="button" data-dialog-add="${product.id}">${isCustomer ? 'Añadir al carrito' : 'Ingresa para comprar'} <span aria-hidden="true">+</span></button>` : ''}</div></div>`;
+    dialogContent.innerHTML = productDetail(product, isCustomer, isAdmin, stockLimit);
     dialog.showModal(); syncScroll();
   }
   function setCategory(category, scroll = false) {
@@ -349,7 +350,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     const available = products.filter((product) => stockLimit(product) && !state.cart[product.id]);
     const suggestions = [...available].sort((a, b) => Number(b.category === base?.category) - Number(a.category === base?.category) || a.price - b.price).slice(0, 2);
     document.querySelector('#cart-recommendations').hidden = !entries.length || !suggestions.length;
-    document.querySelector('#recommendation-items').innerHTML = suggestions.map((product) => `<article class="recommendation"><div class="recommendation-image product-card-image ${categoryClass(product)}">${productPhoto(product)}</div><div><p>${escapeHTML(product.name)}</p><span>${money(product.price)} · ${escapeHTML(product.size)}</span></div><button type="button" aria-label="Añadir a mi selección: ${escapeHTML(product.name)}" data-recommend-product="${product.id}">+</button></article>`).join('');
+    document.querySelector('#recommendation-items').innerHTML = suggestions.map(recommendation).join('');
   }
   document.querySelector('#review-order').addEventListener('click', () => {
     cartDrawer.querySelector('.cart-footer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
