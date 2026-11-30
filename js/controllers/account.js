@@ -1,3 +1,4 @@
+import { fieldError } from '../models/admin-validation.js';
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
 import InventoryPanel from '../components/inventory-panel.js';
@@ -141,7 +142,16 @@ createApp({
       offset.value = next;
       edit(null);
     }
+    const errors = ref({});
+    function validate(column) {
+      errors.value[column.name] = fieldError(column,editor.value[column.name]);
+      return !errors.value[column.name];
+    }
+    function blocked(index) {
+      return editorColumns.value.slice(0,index).some(column=>Boolean(fieldError(column,editor.value[column.name])));
+    }
     function edit(row) {
+      errors.value = {};
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
       const columns = table.columns.filter(column=>!column.generated && (!row || !table.primaryKey.includes(column.name)));
@@ -149,6 +159,7 @@ createApp({
     }
     function save() {
       return run(async () => {
+        if (!editorColumns.value.every(validate)) return;
         const data={};
         for(const column of editorColumns.value) {
           let value=editor.value[column.name];
@@ -180,7 +191,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
