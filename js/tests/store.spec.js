@@ -36,6 +36,8 @@ test('Compra móvil con registro, sesión, carrito persistente y pedido propio',
     runOnly: {type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}
   })).violations.map(rule=>({id:rule.id, targets:rule.nodes.map(n=>n.target)})));
   expect(issues).toEqual([]);
+  for(const [key,value] of Object.entries({f_nombre:'Cliente QA',f_documento:'QA123456',f_direccion:'Dirección QA',f_email:'qa@example.test'})) await page.locator('[name='+key+']').fill(value);
+  await page.locator('[name=sucursal]').selectOption({index:1});
   await page.locator('#checkout-button').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#checkout-status')).toContainText('registrado');

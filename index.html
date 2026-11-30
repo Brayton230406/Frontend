@@ -105,18 +105,18 @@
           <p class="eyebrow">CASI LISTO PARA BRINDAR</p><h3 class="summary-heading">Tu selección.</h3>
           <div class="summary-row"><span>Productos <span id="summary-units"></span></span><strong id="cart-subtotal">$0.00</strong></div>
           <div class="summary-row"><span>Modalidad</span><span id="delivery-summary">Retiro en tienda</span></div><p id="delivery-hint" class="field-hint">Coordinaremos contigo el punto y horario de retiro.</p>
-          <div class="cart-total"><span>Total estimado <small>USD</small></span><strong id="cart-total">$0.00</strong></div>
+          <div class="summary-row"><span>IVA (15 %)</span><strong id="cart-tax"></strong></div><div class="summary-row"><span>Entrega</span><strong id="cart-shipping"></strong></div><div class="cart-total"><span>Total estimado <small>USD</small></span><strong id="cart-total">$0.00</strong></div>
           <form id="order-form" aria-label="Datos necesarios para solicitar tu pedido">
           <div id="order-preferences" class="order-preferences">
             <fieldset class="delivery-options"><legend>¿Cómo prefieres recibirlo?</legend><div><label><input type="radio" name="delivery" value="retiro" checked><span>Retiro en tienda</span></label><label><input type="radio" name="delivery" value="domicilio"><span>A domicilio</span></label></div></fieldset>
-            <fieldset id="delivery-address" class="delivery-address" hidden disabled>
+            <fieldset><legend>Datos de facturación</legend><label class="customer-field">Nombre o razón social<input name="f_nombre" type="text" maxlength="180" required ></label><label class="customer-field">Cédula, RUC o pasaporte<input name="f_documento" type="text" maxlength="30" required minlength="5"></label><label class="customer-field">Dirección fiscal<input name="f_direccion" type="text" maxlength="300" required ></label><label class="customer-field">Correo para facturación<input name="f_email" type="email" maxlength="254" required ></label></fieldset><label class="customer-field" id="branch-label">Sucursal de retiro<select name="sucursal" required><option value="">Selecciona una sucursal</option></select></label><label class="customer-field">Forma de pago<select name="metodo_pago"><option value="efectivo">Efectivo al retirar</option><option value="tarjeta">En línea con PayPhone</option></select></label><fieldset id="delivery-address" class="delivery-address" hidden disabled>
               <legend>Dirección de entrega</legend>
               <div class="customer-field"><label for="customer-city">Ciudad</label><input id="customer-city" name="ciudad" maxlength="100" autocomplete="address-level2" required></div>
               <div class="customer-field"><label for="customer-address">Calle, número y sector</label><input id="customer-address" name="direccion" maxlength="300" autocomplete="street-address" required></div>
             </fieldset>
             <div class="customer-field"><label for="order-note">Nota para la tienda (opcional)</label><input id="order-note" name="observacion" maxlength="1000"></div>
           </div>
-          <p class="cart-note">El envío, si corresponde, se calcula por separado.</p>
+          <p class="cart-note">El retiro es gratuito. La entrega local cuesta USD 3,00.</p>
           <button id="checkout-button" class="primary-button w-full" type="submit" disabled><span class="checkout-label">Registrar pedido</span><span aria-hidden="true">↗</span></button>
           </form>
           <p id="availability-note" class="field-error" hidden>Ajusta las cantidades de los productos agotados o con stock insuficiente.</p>

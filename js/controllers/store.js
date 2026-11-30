@@ -150,7 +150,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     const focusSelector = active?.dataset.recommendProduct ? `[data-increase="${active.dataset.recommendProduct}"]` : active?.dataset.quantity ? `[data-quantity="${active.dataset.quantity}"]` : active?.dataset.remove ? `[data-remove="${active.dataset.remove}"]` : active?.dataset.increase ? `[data-increase="${active.dataset.increase}"]` : active?.dataset.decrease ? `[data-decrease="${active.dataset.decrease}"]` : null;
     const entries = cartEntries(state.cart, products);
     cartCount.textContent = entries.reduce((sum, entry) => sum + entry.quantity, 0);
-    cartTotal.textContent = money(cartTotalValue(entries));
+    updateTotals(entries);
     const unavailable = entries.some(({ product, quantity }) => quantity > stockLimit(product));
     checkoutButton.disabled = saving || submittingOrder || !entries.length || unavailable;
     document.querySelector('#availability-note').hidden = !unavailable;
@@ -163,7 +163,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     document.querySelector('#cart-undo').hidden = removedCart === null;
     if (!preserveRows) cartItems.innerHTML = entries.length ? entries.map(entry => cartLine(entry, stockLimit(entry.product))).join('') : '<div class="cart-empty"><div class="empty-emblem" aria-hidden="true">M<span>✦</span></div><p class="eyebrow">LOS BUENOS MOMENTOS EMPIEZAN AQUÍ</p><h3>Un carrito vacío.<br>Mil buenos planes.</h3><p>Encuentra esa botella que va contigo.<br>Nosotros te ayudamos con el resto.</p><button class="primary-button" type="button" data-discover-catalog>Descubrir el catálogo <span aria-hidden="true">↗</span></button></div>';
     document.querySelector('#cart-subtotal').textContent = money(cartTotalValue(entries));
-    document.querySelector('#mobile-cart-total').textContent = money(cartTotalValue(entries));
+    document.querySelector('#mobile-cart-total').textContent = cartTotal.textContent;
     document.querySelector('#cart-mobile-summary').hidden = !entries.length;
     document.querySelector('#summary-units').textContent = `(${units})`;
     document.querySelector('#cart-mini').hidden = !units || cartDrawer.open || dialog.open;
@@ -358,14 +358,30 @@ export function initView(products, { user, cart, legacy, page, categories }) {
   });
   const form = document.querySelector('#order-form');
   const deliveryAddress = document.querySelector('#delivery-address');
+  if(isCustomer) request('/sucursales').then(({data})=>{
+    for(const branch of data) form.elements.sucursal.add(new Option(branch.nombre+' · '+branch.direccion,branch.id_almacen));
+  }).catch(()=>{form.elements.sucursal.options[0].text='Sucursales no disponibles';});
+  function updateTotals(entries){
+    const tax=entries.reduce((sum,{product,quantity})=>sum+Math.round(Math.round(product.price*100)*quantity*15/100),0)/100;
+    const shipping=entries.length && form.elements.delivery.value==='domicilio'?3:0;
+    document.querySelector('#cart-tax').textContent=money(tax);
+    document.querySelector('#cart-shipping').textContent=money(shipping);
+    cartTotal.textContent=money(cartTotalValue(entries)+tax+shipping);
+    document.querySelector('#mobile-cart-total').textContent=cartTotal.textContent;
+  }
   function updateDelivery() {
     const home = form.elements.delivery.value === 'domicilio';
+    form.elements.sucursal.disabled=home;
+    document.querySelector('#branch-label').hidden=home;
+    form.elements.metodo_pago.options[0].disabled=home;
+    if(home) form.elements.metodo_pago.value='tarjeta';
+    updateTotals(cartEntries(state.cart,products));
     deliveryAddress.hidden = !home;
     deliveryAddress.disabled = !home || submittingOrder;
     document.querySelector('#delivery-summary').textContent = home ? 'Entrega a domicilio' : 'Retiro en tienda';
     document.querySelector('#delivery-hint').textContent = home
-      ? 'Confirmaremos cobertura y tarifa. El envío no está incluido.'
-      : 'Coordinaremos contigo el punto y horario de retiro.';
+      ? 'Entrega local con pago en línea.'
+      : 'Elige la sucursal que te quede más cerca.';
   }
   form.addEventListener('change', updateDelivery);
   form.addEventListener('submit', async event => {
@@ -385,8 +401,10 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     try {
       const {data} = await request('/pedidos', { method: 'POST', body: {
         items, desde_carrito: true, modalidad_entrega: values.delivery === 'domicilio' ? 'delivery' : 'retiro',
+        sucursal:values.sucursal, metodo_pago:values.metodo_pago, facturacion:{nombre:values.f_nombre,documento:values.f_documento,direccion:values.f_direccion,email:values.f_email},
         direccion: values.direccion, ciudad: values.ciudad, observacion: values.observacion,
       }});
+      if(data.pago_url) location.assign(data.pago_url);
       committed = {};
       state.cart = committed;
       removedCart = null;
