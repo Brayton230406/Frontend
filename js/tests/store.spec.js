@@ -45,3 +45,39 @@ test('Compra móvil con registro, sesión, carrito persistente y pedido propio',
   await expect(page.locator('#pedidos')).toContainText('Pendiente');
   expect(errors).toEqual([]);
 });
+
+test('Administración de productos desde el formulario', async ({page}) => {
+  test.skip(!process.env.QA_ADMIN_PASSWORD, 'Requiere el administrador de la base de prueba');
+  test.setTimeout(90000);
+  await page.goto(site + '/?vista=cuenta');
+  await page.getByLabel('Usuario o correo').fill('admin_qa');
+  await page.getByLabel('Contraseña', {exact:true}).fill(process.env.QA_ADMIN_PASSWORD);
+  await page.getByRole('button',{name:'Iniciar sesión'}).click();
+  await page.getByRole('button',{name:'Productos y precios'}).click();
+  const sku = 'TEST-' + randomUUID().slice(0,8);
+  await page.getByLabel('Marca',{exact:true}).selectOption({index:1});
+  await page.getByLabel('Presentación',{exact:true}).selectOption({index:1});
+  await page.getByLabel('Código SKU').fill(sku);
+  await page.getByLabel('Nombre',{exact:true}).fill('Producto de prueba');
+  await page.getByLabel('Precio en USD').fill('12.50');
+  await page.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(page.getByRole('status').first()).toContainText('guardado');
+  const row = page.getByRole('row').filter({hasText:sku});
+  while (!await row.count()) {
+    const next = page.getByRole('button',{name:'Siguiente'});
+    await expect(next).toBeEnabled();
+    const first = await page.locator('tbody tr').first().innerText();
+    await next.click();
+    await expect(page.locator('tbody tr').first()).not.toHaveText(first);
+    await expect(next).not.toHaveAttribute('aria-busy','true');
+    await expect(page.getByRole('button',{name:'Guardar',exact:true})).toBeEnabled();
+  }
+  await row.getByRole('button',{name:'Editar'}).click();
+  await page.getByLabel('Precio en USD').fill('15.75');
+  await page.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(row).toContainText('15.75');
+  page.once('dialog', dialog=>dialog.accept());
+  await row.getByRole('button',{name:'Eliminar'}).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('status').first()).toContainText('eliminado');
+});

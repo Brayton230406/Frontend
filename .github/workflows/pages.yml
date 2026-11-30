@@ -40,6 +40,10 @@ jobs:
           npm run db:seed
           npm run db:import-catalog
           npm run db:demo
+          QA_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$QA_ADMIN_PASSWORD"
+          echo "QA_ADMIN_PASSWORD=$QA_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "$QA_ADMIN_PASSWORD" | npm run admin:create -- admin_qa admin@example.test Administrador QA
           npm start > /tmp/backend.log 2>&1 &
       - run: |
           npm start > /tmp/frontend.log 2>&1 &
