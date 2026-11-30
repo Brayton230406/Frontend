@@ -77,7 +77,7 @@ export default `
         <form v-if="!definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
           <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
           <label v-for="column in editorColumns" :key="column.name">{{ selected === 'producto' ? productLabels[column.name] : column.name }}
-            <select v-if="selected === 'producto' && productOptions[column.name]" required v-model="editor[column.name]" :disabled="busy"><option value="" disabled>Seleccionar</option><option v-for="item in productOptions[column.name]" :key="item[column.name]" :value="item[column.name]">{{item.nombre}}</option></select>
+            <select v-if="selected === 'producto' && ['id_marca','id_presentacion'].includes(column.name)" :aria-label="productLabels[column.name]" required v-model="editor[column.name]" :disabled="busy"><option value="" disabled>Seleccionar</option><option v-for="item in productOptions[column.name]" :key="item[column.name]" :value="item[column.name]">{{item.nombre}}</option></select>
             <input v-else-if="selected === 'producto' && column.name === 'precio_base'" type="number" min="0" step="0.01" required v-model="editor.precio_base" :disabled="busy">
             <select v-else-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
             <input v-else v-model="editor[column.name]" :disabled="busy" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
