@@ -143,14 +143,36 @@ createApp({
       edit(null);
     }
     const errors = ref({});
+    const pending = ref({});
+    let editorVersion = 0;
+    async function verifyReference(column) {
+      const version = editorVersion;
+      const value = editor.value[column.name];
+      pending.value[column.name] = false;
+      if (!validate(column) || value === '' || value == null) return;
+      const ref = definition.value.references.find(r=>r.column === column.name);
+      const target = tables.value.find(t=>t.name === ref?.table);
+      if (!target || target.primaryKey.length !== 1 || target.primaryKey[0] !== ref.target) return;
+      pending.value[column.name] = true;
+      try {
+        await request('/admin/' + ref.table + '/registro?' + new URLSearchParams({[ref.target]:value}));
+      } catch (error) {
+        if (version === editorVersion && editor.value[column.name] === value)
+          errors.value[column.name] = error.status === 404 ? 'No existe ese registro relacionado.' : error.message;
+      } finally {
+        if (version === editorVersion && editor.value[column.name] === value) pending.value[column.name] = false;
+      }
+    }
     function validate(column) {
       errors.value[column.name] = fieldError(column,editor.value[column.name]);
       return !errors.value[column.name];
     }
     function blocked(index) {
-      return editorColumns.value.slice(0,index).some(column=>Boolean(fieldError(column,editor.value[column.name])));
+      return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
+      editorVersion++;
+      pending.value = {};
       errors.value = {};
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
@@ -191,7 +213,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
