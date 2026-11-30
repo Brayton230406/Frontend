@@ -70,7 +70,7 @@ test('Administración de productos desde el formulario', async ({page}) => {
     await next.click();
     await expect(page.locator('tbody tr').first()).not.toHaveText(first);
     await expect(next).not.toHaveAttribute('aria-busy','true');
-    await expect(page.getByRole('button',{name:'Guardar',exact:true})).toBeEnabled();
+    await expect(page.getByRole('button',{name:'Editar',exact:true}).first()).toBeEnabled();
   }
   await row.getByRole('button',{name:'Editar'}).click();
   await page.getByLabel('Precio en USD').fill('15.75');
