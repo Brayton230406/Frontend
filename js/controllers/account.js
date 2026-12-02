@@ -116,7 +116,7 @@ createApp({
       });
     }
     const productOptions = ref({});
-    const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
+    const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',ingredientes:'Ingredientes o composición interna',rotacion:'Rotación del inventario',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
     async function options(table) {
       const rows = [];
       let total;

@@ -379,7 +379,15 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     cartTotal.textContent=money(cartTotalValue(entries)+tax+shipping);
     document.querySelector('#mobile-cart-total').textContent=cartTotal.textContent;
   }
+  function updateMap(){
+    const map=document.querySelector('#delivery-map');
+    const address=form.elements.direccion.value.trim(), city=form.elements.ciudad.value.trim();
+    map.hidden=!address || !city || form.elements.delivery.value!=='domicilio';
+    if(!map.hidden) map.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', '+city+', Ecuador');
+  }
+  form.addEventListener('input',updateMap);
   function updateDelivery() {
+    updateMap();
     const home = form.elements.delivery.value === 'domicilio';
     form.elements.sucursal.disabled=home;
     document.querySelector('#branch-label').hidden=home;
