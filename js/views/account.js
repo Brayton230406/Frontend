@@ -45,7 +45,8 @@ export default `
             <div><strong>Pedido #{{ entry.id_pedido }}</strong><p>{{ new Date(entry.fecha).toLocaleDateString('es-EC') }} · USD {{ entry.subtotal }}</p></div>
             <span class="account-order-state">{{ entry.estado }}</span>
             <div class="account-order-actions"><button :disabled="busy" @click="openOrder(entry.id_pedido)">Ver detalle</button>
-            <button v-if="entry.estado === 'Pendiente'" :disabled="busy" @click="cancel(entry.id_pedido)">Cancelar</button></div>
+            <span v-if="entry.pago_simulado">Pagado (simulación)</span><button v-else-if="entry.facturado && entry.estado === 'Pendiente'" :disabled="busy" @click="pay(entry.id_pedido)">Pagar (simulación)</button>
+            <button v-if="!entry.facturado && entry.estado === 'Pendiente'" :disabled="busy" @click="cancel(entry.id_pedido)">Cancelar</button></div>
           </li>
         </ul>
         <order-detail v-if="order" :order="order" />

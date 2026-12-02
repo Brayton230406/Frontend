@@ -357,6 +357,16 @@ export function initView(products, { user, cart, legacy, page, categories }) {
     document.querySelector('input[name="delivery"]:checked').focus({ preventScroll: true });
   });
   const form = document.querySelector('#order-form');
+  const payButton=document.querySelector('#pay-simulated');
+  payButton.addEventListener('click',async()=>{
+    payButton.disabled=true;
+    try{
+      await request('/pedidos/'+payButton.dataset.order+'/pago-simulado',{method:'POST'});
+      document.querySelector('#checkout-status').textContent='Pago simulado registrado para el pedido #'+payButton.dataset.order+'.';
+      payButton.hidden=true;
+    }catch(error){document.querySelector('#checkout-status').textContent=error.message;}
+    finally{payButton.disabled=false;}
+  });
   const deliveryAddress = document.querySelector('#delivery-address');
   if(isCustomer) request('/sucursales').then(({data})=>{
     for(const branch of data) form.elements.sucursal.add(new Option(branch.nombre+' · '+branch.direccion,branch.id_almacen));
@@ -404,7 +414,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
         sucursal:values.sucursal, metodo_pago:values.metodo_pago, facturacion:{nombre:values.f_nombre,documento:values.f_documento,direccion:values.f_direccion,email:values.f_email},
         direccion: values.direccion, ciudad: values.ciudad, observacion: values.observacion,
       }});
-      if(data.pago_url) location.assign(data.pago_url);
+      payButton.dataset.order=data.id_pedido; payButton.hidden=false;
       committed = {};
       state.cart = committed;
       removedCart = null;

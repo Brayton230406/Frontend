@@ -102,6 +102,10 @@ createApp({
     function openOrder(id) {
       return run(async () => { order.value = (await request('/pedidos/' + id)).data; });
     }
+    function pay(id){return run(async()=>{
+      await request('/pedidos/'+id+'/pago-simulado',{method:'POST'});
+      await loadOrders(); status.value='Pago simulado registrado.';
+    });}
     function cancel(id) {
       if (!window.confirm('¿Cancelar el pedido #' + id + '?')) return;
       return run(async () => {
@@ -214,7 +218,7 @@ createApp({
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
     return {verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
-      editor,editorColumns,editKey,login,register,logout,openOrder,cancel,run,loadTable,edit,save,remove,operate};
+      editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
 }).mount('#account');
