@@ -419,7 +419,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
       state.cart = committed;
       removedCart = null;
       form.reset();
-      message = `Pedido #${data.id_pedido} registrado. Consulta su estado en Mi cuenta.`;
+      message = `Pedido #${data.id_pedido} registrado. Tu factura simulada está en Mi cuenta → Mis pedidos.`;
       await Promise.allSettled(items.map(async item => {
         const {data: product} = await request('/productos/' + item.id_producto);
         productById.get(item.id_producto).stock = product.stock;

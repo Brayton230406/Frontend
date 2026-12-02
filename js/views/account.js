@@ -34,6 +34,7 @@ export default `
         <button v-if="isAdmin" :aria-pressed="activePanel === 'inventario'" @click="panel = 'inventario'">Inventario</button>
         <button v-if="isAdmin" :aria-pressed="activePanel === 'operaciones'" @click="panel = 'operaciones'">Operaciones</button>
         <button v-if="isAdmin" :disabled="busy" @click="openProducts">Productos y precios</button>
+        <button v-if="isAdmin" :disabled="busy" @click="run(() => {selected='factura'; panel='registros'; order=null; return loadTable()})">Facturas</button>
         <button v-if="isAdmin" :aria-pressed="activePanel === 'registros'" @click="panel = 'registros'">Tablas</button>
         <button :aria-pressed="activePanel === 'seguridad'" @click="panel = 'seguridad'">Seguridad</button>
       </nav>
@@ -44,7 +45,7 @@ export default `
           <li v-for="entry in orders" :key="entry.id_pedido">
             <div><strong>Pedido #{{ entry.id_pedido }}</strong><p>{{ new Date(entry.fecha).toLocaleDateString('es-EC') }} · USD {{ entry.subtotal }}</p></div>
             <span class="account-order-state">{{ entry.estado }}</span>
-            <div class="account-order-actions"><button :disabled="busy" @click="openOrder(entry.id_pedido)">Ver detalle</button>
+            <div class="account-order-actions"><button :disabled="busy" @click="openOrder(entry.id_pedido)">{{ entry.facturado ? 'Ver pedido y factura' : 'Ver detalle' }}</button>
             <span v-if="entry.pago_simulado">Pagado (simulación)</span><button v-else-if="entry.facturado && entry.estado === 'Pendiente'" :disabled="busy" @click="pay(entry.id_pedido)">Pagar (simulación)</button>
             <button v-if="!entry.facturado && entry.estado === 'Pendiente'" :disabled="busy" @click="cancel(entry.id_pedido)">Cancelar</button></div>
           </li>
@@ -60,12 +61,14 @@ export default `
         <label>Tabla <select v-model="selected" :disabled="busy" @change="run(() => loadTable())">
           <option v-for="table in tables" :key="table.name">{{ table.name }}</option>
         </select></label>
+        <order-detail v-if="order && selected === 'factura'" :order="order" />
         <p>{{ total }} registros</p><p v-for="relation in definition.references" :key="relation.column"><small>{{relation.column}} → {{relation.table}}.{{relation.target}}</small></p>
         <div class="table-scroll">
           <table>
             <thead><tr><th v-for="column in definition.columns" :key="column.name">{{ column.name }}</th><th>Acciones</th></tr></thead>
             <tbody><tr v-for="row in rows" :key="JSON.stringify(definition.primaryKey.map(key => row[key]))">
               <td v-for="column in definition.columns" :key="column.name">{{ row[column.name] }}</td>
+              <td v-if="selected === 'factura'"><button :disabled="busy" @click="openOrder(row.id_pedido)">Ver factura</button></td>
               <td v-if="!definition.readonly">
                 <button :disabled="busy" @click="edit(row)">Editar</button>
                 <button :disabled="busy" @click="remove(row)">Eliminar</button>
