@@ -59,6 +59,9 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await page.getByLabel('Usuario o correo').fill('admin_qa');
   await page.getByLabel('Contraseña', {exact:true}).fill(process.env.QA_ADMIN_PASSWORD);
   await page.getByRole('button',{name:'Iniciar sesión'}).click();
+  await page.getByRole('button',{name:'Facturas',exact:true}).click();
+  await page.getByRole('button',{name:'Ver factura',exact:true}).first().click();
+  await expect(page.getByRole('article',{name:'Factura simulada'})).toContainText('Total facturado USD');
   await page.getByRole('button',{name:'Productos y precios'}).click();
   const sku = 'TEST-' + randomUUID().slice(0,8);
   await page.getByLabel('Marca',{exact:true}).selectOption({index:1});
