@@ -45,6 +45,10 @@ test('Compra móvil con registro, sesión, carrito persistente y pedido propio',
   await page.goto(site + '/?vista=cuenta#pedidos');
   await expect(page.getByRole('heading',{name:'Mis pedidos'})).toBeVisible();
   await expect(page.locator('#pedidos')).toContainText('Pendiente');
+  await page.getByRole('button',{name:'Ver pedido y factura'}).first().click();
+  const receipt=page.getByRole('article',{name:'Factura simulada'});
+  await expect(receipt).toContainText('Cliente QA');
+  await expect(receipt).toContainText('Total facturado USD');
   expect(errors).toEqual([]);
 });
 
