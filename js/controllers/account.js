@@ -119,6 +119,7 @@ createApp({
       });
     }
     const initialStock=ref(''),stockLocation=ref('');
+    const productReady = ref(false);
     const productOptions = ref({});
     const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
     async function options(table) {
@@ -140,6 +141,7 @@ createApp({
       });
     }
     async function loadTable(next = 0) {
+      productReady.value = false;
       if (selected.value === 'producto') {
         const [brands,sizes,bins,warehouses]=await Promise.all(['marca','presentacion','ubicacion','almacen'].map(options));
         productOptions.value = {id_marca:brands,id_presentacion:sizes,bins:bins.map(bin=>({...bin,label:(warehouses.find(w=>w.id_almacen===bin.id_almacen)?.nombre || bin.id_almacen)+' · '+bin.codigo}))};
@@ -149,6 +151,7 @@ createApp({
       total.value = result.meta.total;
       offset.value = next;
       edit(null);
+      productReady.value = selected.value === 'producto';
     }
     const errors = ref({});
     const pending = ref({});
@@ -176,7 +179,6 @@ createApp({
       return !errors.value[column.name];
     }
     function blocked(index) {
-      if (selected.value === 'producto') return false;
       return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
@@ -187,11 +189,15 @@ createApp({
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
       const columns = editorColumns.value;
-      editor.value=Object.fromEntries(columns.map(column=>[column.name,row ? row[column.name] : '']));
+      editor.value=Object.fromEntries(columns.map(column=>[column.name,row ? row[column.name] : (selected.value==='producto' && column.name==='activo' ? true : '')]));
     }
     function save() {
       return run(async () => {
-        if (!editorColumns.value.every(validate)) return;
+        const invalid = editorColumns.value.find(column => !validate(column));
+        if (invalid) {
+          status.value = (productLabels[invalid.name] || invalid.name) + ' · ' + errors.value[invalid.name];
+          return;
+        }
         const data={};
         for(const column of editorColumns.value) {
           let value=editor.value[column.name];
@@ -224,7 +230,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,

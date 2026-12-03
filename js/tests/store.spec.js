@@ -63,6 +63,8 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await page.getByRole('button',{name:'Ver factura',exact:true}).first().click();
   await expect(page.getByRole('article',{name:'Factura simulada'})).toContainText('Total facturado USD');
   await page.getByRole('button',{name:'Productos y precios'}).click();
+  await expect(page.getByRole('heading',{name:'Nuevo producto'})).toBeVisible();
+  await expect(page.getByLabel(/Ingredientes|Rotación del inventario/)).toHaveCount(0);
   const sku = 'TEST-' + randomUUID().slice(0,8);
   await page.getByLabel('Nombre',{exact:true}).fill('Producto de prueba');
   await page.getByLabel('Precio en USD').fill('12.50');

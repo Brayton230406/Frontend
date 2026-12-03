@@ -80,21 +80,30 @@ export default `
         </div>
         <button :disabled="busy || offset === 0" @click="run(() => loadTable(offset - limit))">Anterior</button>
         <button :disabled="busy || offset + limit >= total" @click="run(() => loadTable(offset + limit))">Siguiente</button>
-        <form v-if="!definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
-          <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
-          <p v-if="selected==='producto'" class="account-muted">Completa marca, presentación, código SKU, nombre y precio. Puedes llenarlos en cualquier orden.</p>
-          <label v-for="(column,index) in editorColumns"  :key="column.name">{{ selected === 'producto' ? productLabels[column.name] : column.name }}
-            <select v-if="selected === 'producto' && ['id_marca','id_presentacion'].includes(column.name)" :aria-label="productLabels[column.name]" required v-model="editor[column.name]" :disabled="busy" @change="validate(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="" disabled>Seleccionar</option><option v-for="item in productOptions[column.name]" :key="item[column.name]" :value="item[column.name]">{{item.nombre}}</option></select>
-            <input v-else-if="selected === 'producto' && column.name === 'precio_base'" type="number" min="0" step="0.01" required v-model="editor.precio_base" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name">
-            <select v-else-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
-            <input v-else :aria-label="selected === 'producto' ? productLabels[column.name] : column.name" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
-          <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
-          <template v-if="selected==='producto' && !editKey">
+        <form v-if="selected === 'producto' && productReady" @submit.prevent="save">
+          <h3>{{ editKey ? 'Editar producto' : 'Nuevo producto' }}</h3>
+          <label>Nombre<input required maxlength="180" v-model.trim="editor.nombre"></label>
+          <label>Código SKU<input required maxlength="60" v-model.trim="editor.sku"></label>
+          <label>Marca<select required v-model="editor.id_marca"><option disabled value="">Seleccionar</option><option v-for="m in productOptions.id_marca" :value="m.id_marca">{{m.nombre}}</option></select></label>
+          <label>Presentación<select required v-model="editor.id_presentacion"><option disabled value="">Seleccionar</option><option v-for="p in productOptions.id_presentacion" :value="p.id_presentacion">{{p.nombre}}</option></select></label>
+          <label>Precio en USD<input required type="number" min="0" step="0.01" v-model="editor.precio_base"></label>
+          <label>Descripción (opcional)<textarea v-model="editor.descripcion"></textarea></label>
+          <label>Activo<select v-model="editor.activo"><option :value="true">Sí</option><option :value="false">No</option></select></label>
+          <template v-if="!editKey">
             <label>Stock inicial (botellas)<input required type="number" min="0" max="99999999999" step="1" v-model="initialStock" aria-describedby="stock-help"></label>
             <small id="stock-help">Ingresa las botellas disponibles. Con cero, el producto figurará agotado.</small>
             <label v-if="Number(initialStock)>0">Ubicación de inventario<select required v-model="stockLocation"><option disabled value="">Elige la ubicación</option><option v-for="b in productOptions.bins" :key="b.id_ubicacion" :value="b.id_ubicacion">{{b.label}}</option></select></label>
             <small v-if="Number(initialStock)>0 && !productOptions.bins?.length">Crea una ubicación en Inventario antes de cargar botellas.</small>
           </template>
+          <button :disabled="busy">Guardar</button>
+          <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
+        </form>
+        <form v-else-if="selected !== 'producto' && !definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
+          <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
+          <label v-for="(column,index) in editorColumns" :key="column.name">{{ column.name }}
+            <select v-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
+            <input v-else :aria-label="column.name" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
+          <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
           <button :disabled="busy || blocked(editorColumns.length)">Guardar</button>
           <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
         </form>
