@@ -89,6 +89,12 @@ export default `
             <input v-else :aria-label="selected === 'producto' ? productLabels[column.name] : column.name" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
           <small v-if="selected==='producto' && column.name==='ingredientes'">Opcional. Solo lo ve administración.</small>
           <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
+          <template v-if="selected==='producto' && !editKey">
+            <label>Stock inicial (botellas)<input required type="number" min="0" max="99999999999" step="1" v-model="initialStock" aria-describedby="stock-help"></label>
+            <small id="stock-help">Ingresa las botellas disponibles. Con cero, el producto figurará agotado.</small>
+            <label v-if="Number(initialStock)>0">Ubicación de inventario<select required v-model="stockLocation"><option disabled value="">Elige la ubicación</option><option v-for="b in productOptions.bins" :key="b.id_ubicacion" :value="b.id_ubicacion">{{b.label}}</option></select></label>
+            <small v-if="Number(initialStock)>0 && !productOptions.bins?.length">Crea una ubicación en Inventario antes de cargar botellas.</small>
+          </template>
           <button :disabled="busy || blocked(editorColumns.length)">Guardar</button>
           <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
         </form>

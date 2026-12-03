@@ -66,6 +66,7 @@ test('Administración de productos desde el formulario', async ({page}) => {
   const sku = 'TEST-' + randomUUID().slice(0,8);
   await page.getByLabel('Nombre',{exact:true}).fill('Producto de prueba');
   await page.getByLabel('Precio en USD').fill('12.50');
+  await page.getByLabel('Stock inicial (botellas)').fill('0');
   await page.getByLabel('Código SKU').fill(sku);
   await page.getByLabel('Presentación',{exact:true}).selectOption({index:1});
   await page.getByLabel('Marca',{exact:true}).selectOption({index:1});

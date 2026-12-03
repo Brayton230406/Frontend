@@ -181,6 +181,7 @@ export function initView(products, { user, cart, legacy, page, categories }) {
         if (row) {
           row.querySelector('.line-price').textContent = money(Math.round(product.price * 100) * quantity / 100);
           row.querySelector('[data-increase]').disabled = quantity >= stockLimit(product);
+          row.querySelector('.field-error').textContent=quantity >= stockLimit(product)?'Límite disponible: '+stockLimit(product)+' unidades.':'';
         }
       }
     } else renderRecommendations();

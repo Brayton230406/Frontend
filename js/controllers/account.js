@@ -115,6 +115,7 @@ createApp({
         status.value = 'Pedido cancelado.';
       });
     }
+    const initialStock=ref(''),stockLocation=ref('');
     const productOptions = ref({});
     const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',ingredientes:'Ingredientes o composición interna',rotacion:'Rotación del inventario',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
     async function options(table) {
@@ -137,8 +138,8 @@ createApp({
     }
     async function loadTable(next = 0) {
       if (selected.value === 'producto') {
-        const [brands, sizes] = await Promise.all([options('marca'), options('presentacion')]);
-        productOptions.value = {id_marca:brands, id_presentacion:sizes};
+        const [brands,sizes,bins,warehouses]=await Promise.all(['marca','presentacion','ubicacion','almacen'].map(options));
+        productOptions.value = {id_marca:brands,id_presentacion:sizes,bins:bins.map(bin=>({...bin,label:(warehouses.find(w=>w.id_almacen===bin.id_almacen)?.nombre || bin.id_almacen)+' · '+bin.codigo}))};
       }
       const result = await request(`/admin/${selected.value}?limit=${limit}&offset=${next}`);
       rows.value = result.data;
@@ -176,6 +177,7 @@ createApp({
       return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
+      initialStock.value=''; stockLocation.value=productOptions.value.bins?.length===1?productOptions.value.bins[0].id_ubicacion:'';
       editorVersion++;
       pending.value = {};
       errors.value = {};
@@ -194,6 +196,7 @@ createApp({
           if(column.type==='BOOLEAN')value=value===true || value==='true';
           data[column.name]=value;
         }
+        if(selected.value==='producto' && !editKey.value){data.stock_inicial=initialStock.value;if(Number(initialStock.value)>0)data.id_ubicacion=stockLocation.value;}
         const method = editKey.value ? 'PATCH' : 'POST';
         await request('/admin/' + selected.value, {method, body: editKey.value ? {key:editKey.value, data} : data});
         await loadTable(offset.value);
@@ -218,7 +221,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
