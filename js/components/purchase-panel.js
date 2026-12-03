@@ -23,7 +23,7 @@ export default {
     }
     function load() {
       return run(async () => {
-        const tables = ['proveedor','condicion_pago','producto','ubicacion','almacen','lote'];
+        const tables = ['proveedor','condicion_pago','producto','ubicacion','almacen','lote','presentacion'];
         lists.value = Object.fromEntries(await Promise.all(tables.map(async table => [table,await props.options(table)])));
       });
     }
@@ -37,6 +37,10 @@ export default {
         message.value = 'Proveedor guardado y seleccionado para esta compra.';
       });
     }
+    function packUnits(productId) {
+      const product = lists.value.producto.find(item => item.id_producto === productId);
+      return lists.value.presentacion.find(item => item.id_presentacion === product?.id_presentacion)?.unidades_pack || 1;
+    }
     function receive() {
       return run(async () => {
         const {data} = await operate('compra-recibida',{id_proveedor:supplier.value,id_ubicacion:location.value,items:lines.value,solicitud:requestId});
@@ -46,7 +50,7 @@ export default {
       });
     }
     onMounted(load);
-    return {lists,supplier,location,lines,busy,message,load,addSupplier,receive,blankLine};
+    return {lists,supplier,location,lines,busy,message,load,addSupplier,receive,blankLine,packUnits};
   },
   template: `
     <section class="account-panel"><h2>Compras a proveedores</h2>
@@ -69,8 +73,9 @@ export default {
           <fieldset v-for="(line,i) in lines" :key="i"><legend>Producto {{i+1}}</legend>
             <label>Producto recibido<select required v-model="line.id_producto" @change="line.id_lote=''"><option value="">Seleccionar</option><option v-for="p in lists.producto.filter(p=>p.activo)" :value="p.id_producto" :disabled="lines.some(other=>other!==line && other.id_producto===p.id_producto)">{{p.nombre}} · {{p.sku}}</option></select></label>
             <label>Lote<select v-model="line.id_lote"><option value="">Sin lote</option><option v-for="l in lists.lote.filter(l=>l.id_producto===line.id_producto)" :value="l.id_lote">{{l.codigo_lote}} {{l.fecha_caducidad}}</option></select></label>
-            <label>Botellas recibidas<input required type="number" min="1" step="1" max="99999999999" v-model="line.cantidad"></label>
-            <label>Costo por botella (USD)<input required type="number" min="0" step="0.01" v-model="line.costo"></label>
+            <p v-if="packUnits(line.id_producto)>1">Cada pack contiene {{packUnits(line.id_producto)}} botellas. Registra cuántos packs cerrados recibiste.</p>
+            <label>{{packUnits(line.id_producto)>1 ? 'Packs recibidos' : 'Botellas recibidas'}}<input required type="number" min="1" step="1" max="99999999999" v-model="line.cantidad"></label>
+            <label>{{packUnits(line.id_producto)>1 ? 'Costo por pack (USD)' : 'Costo por botella (USD)'}}<input required type="number" min="0" step="0.01" v-model="line.costo"></label>
             <button v-if="lines.length>1" type="button" :disabled="busy" @click="lines.splice(i,1)">Quitar línea</button>
           </fieldset>
           <button type="button" :disabled="busy || lines.length>=100" @click="lines.push(blankLine())">Agregar otro producto</button>

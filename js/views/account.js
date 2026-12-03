@@ -97,13 +97,13 @@ export default `
           <label>Presentación<select aria-label="Presentación" required v-model="editor.id_presentacion"><option disabled value="">Seleccionar</option><option v-for="p in productOptions.id_presentacion" :value="p.id_presentacion">{{p.nombre}}</option></select></label>
           <label>Proveedor<select aria-label="Proveedor" :required="!editKey" v-model="supplierId"><option value="">{{editKey ? 'Conservar proveedores actuales' : 'Seleccionar'}}</option><option v-for="p in productOptions.suppliers" :value="p.id_proveedor">{{p.razon_social}} · {{p.identificacion_fiscal}}</option></select></label>
           <small v-if="!productOptions.suppliers.length">Agrega un proveedor activo en Compras a proveedores.</small>
-          <label v-if="supplierId">Costo del proveedor por botella (USD)<input required type="number" min="0" step="0.01" v-model="supplierCost"></label>
+          <label v-if="supplierId">{{productPackUnits>1 ? 'Costo del proveedor por pack (USD)' : 'Costo del proveedor por botella (USD)'}}<input required type="number" min="0" step="0.01" v-model="supplierCost"></label>
           <label>Precio en USD<input required type="number" min="0" step="0.01" v-model="editor.precio_base"></label>
           <label>Descripción (opcional)<textarea v-model="editor.descripcion"></textarea></label>
           <label>Activo<select v-model="editor.activo"><option :value="true">Sí</option><option :value="false">No</option></select></label>
           <template v-if="!editKey">
-            <label>Stock inicial (botellas)<input required type="number" min="0" max="99999999999" step="1" v-model="initialStock" aria-describedby="stock-help"></label>
-            <small id="stock-help">Ingresa las botellas disponibles. Con cero, el producto figurará agotado.</small>
+            <label>{{productPackUnits>1 ? 'Stock inicial (packs)' : 'Stock inicial (botellas)'}}<input required type="number" min="0" max="99999999999" step="1" v-model="initialStock" aria-describedby="stock-help"></label>
+            <small id="stock-help">{{ productPackUnits>1 ? 'Cada pack contiene ' + productPackUnits + ' botellas. Ingresa la cantidad de packs cerrados.' : 'Ingresa las botellas disponibles.' }} Con cero, el producto figurará agotado.</small>
             <label v-if="Number(initialStock)>0">Ubicación de inventario<select required v-model="stockLocation"><option disabled value="">Elige la ubicación</option><option v-for="b in productOptions.bins" :key="b.id_ubicacion" :value="b.id_ubicacion">{{b.label}}</option></select></label>
             <small v-if="Number(initialStock)>0 && !productOptions.bins?.length">Crea una ubicación en Inventario antes de cargar botellas.</small>
           </template>

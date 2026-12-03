@@ -135,6 +135,7 @@ createApp({
     const supplierId=ref(''), supplierCost=ref('');
     const productReady = ref(false);
     const productOptions = ref({});
+    const productPackUnits = computed(() => productOptions.value.id_presentacion?.find(item => item.id_presentacion === editor.value.id_presentacion)?.unidades_pack || 1);
     const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
     async function options(table) {
       const rows = [];
@@ -252,7 +253,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {productPackUnits,displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
