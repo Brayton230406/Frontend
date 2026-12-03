@@ -95,7 +95,7 @@ test('Administración de productos desde el formulario', async ({page}) => {
   expect(term.ok()).toBeTruthy();
   await page.getByRole('button',{name:'Compras a proveedores'}).click();
   await page.getByText('Agregar proveedor',{exact:true}).click();
-  await page.getByLabel('Razón social').fill('Distribuidora '+sku);
+  await page.getByLabel('Razón social',{exact:true}).fill('Distribuidora '+sku);
   await page.getByLabel('Identificación fiscal').fill(sku);
   await page.getByLabel('Condición de pago').selectOption({label:'Contado '+sku});
   await page.getByRole('button',{name:'Guardar proveedor'}).click();
