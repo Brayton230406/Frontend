@@ -84,8 +84,11 @@ export default `
           <h3>{{ editKey ? 'Editar producto' : 'Nuevo producto' }}</h3>
           <label>Nombre<input required maxlength="180" v-model.trim="editor.nombre"></label>
           <label>Código SKU<input required maxlength="60" v-model.trim="editor.sku"></label>
-          <label>Marca<select required v-model="editor.id_marca"><option disabled value="">Seleccionar</option><option v-for="m in productOptions.id_marca" :value="m.id_marca">{{m.nombre}}</option></select></label>
-          <label>Presentación<select required v-model="editor.id_presentacion"><option disabled value="">Seleccionar</option><option v-for="p in productOptions.id_presentacion" :value="p.id_presentacion">{{p.nombre}}</option></select></label>
+          <label>Marca<select aria-label="Marca" required v-model="editor.id_marca"><option disabled value="">Seleccionar</option><option v-for="m in productOptions.id_marca" :value="m.id_marca">{{m.nombre}}</option></select></label>
+          <label>Presentación<select aria-label="Presentación" required v-model="editor.id_presentacion"><option disabled value="">Seleccionar</option><option v-for="p in productOptions.id_presentacion" :value="p.id_presentacion">{{p.nombre}}</option></select></label>
+          <label>Proveedor<select aria-label="Proveedor" :required="!editKey" v-model="supplierId"><option value="">{{editKey ? 'Conservar proveedores actuales' : 'Seleccionar'}}</option><option v-for="p in productOptions.suppliers" :value="p.id_proveedor">{{p.razon_social}} · {{p.identificacion_fiscal}}</option></select></label>
+          <small v-if="!productOptions.suppliers.length">Agrega un proveedor activo en Compras a proveedores.</small>
+          <label v-if="supplierId">Costo del proveedor por botella (USD)<input required type="number" min="0" step="0.01" v-model="supplierCost"></label>
           <label>Precio en USD<input required type="number" min="0" step="0.01" v-model="editor.precio_base"></label>
           <label>Descripción (opcional)<textarea v-model="editor.descripcion"></textarea></label>
           <label>Activo<select v-model="editor.activo"><option :value="true">Sí</option><option :value="false">No</option></select></label>

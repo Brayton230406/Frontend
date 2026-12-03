@@ -119,6 +119,7 @@ createApp({
       });
     }
     const initialStock=ref(''),stockLocation=ref('');
+    const supplierId=ref(''), supplierCost=ref('');
     const productReady = ref(false);
     const productOptions = ref({});
     const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
@@ -143,8 +144,8 @@ createApp({
     async function loadTable(next = 0) {
       productReady.value = false;
       if (selected.value === 'producto') {
-        const [brands,sizes,bins,warehouses]=await Promise.all(['marca','presentacion','ubicacion','almacen'].map(options));
-        productOptions.value = {id_marca:brands,id_presentacion:sizes,bins:bins.map(bin=>({...bin,label:(warehouses.find(w=>w.id_almacen===bin.id_almacen)?.nombre || bin.id_almacen)+' · '+bin.codigo}))};
+        const [brands,sizes,bins,warehouses,suppliers]=await Promise.all(['marca','presentacion','ubicacion','almacen','proveedor'].map(options));
+        productOptions.value = {suppliers:suppliers.filter(p=>p.activo),id_marca:brands,id_presentacion:sizes,bins:bins.map(bin=>({...bin,label:(warehouses.find(w=>w.id_almacen===bin.id_almacen)?.nombre || bin.id_almacen)+' · '+bin.codigo}))};
       }
       const result = await request(`/admin/${selected.value}?limit=${limit}&offset=${next}`);
       rows.value = result.data;
@@ -182,6 +183,7 @@ createApp({
       return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
+      supplierId.value=''; supplierCost.value='';
       initialStock.value=''; stockLocation.value=productOptions.value.bins?.length===1?productOptions.value.bins[0].id_ubicacion:'';
       editorVersion++;
       pending.value = {};
@@ -205,6 +207,7 @@ createApp({
           if(column.type==='BOOLEAN')value=value===true || value==='true';
           data[column.name]=value;
         }
+        if(selected.value==='producto' && supplierId.value){data.id_proveedor=supplierId.value;data.costo_proveedor=supplierCost.value;}
         if(selected.value==='producto' && !editKey.value){data.stock_inicial=initialStock.value;if(Number(initialStock.value)>0)data.id_ubicacion=stockLocation.value;}
         const method = editKey.value ? 'PATCH' : 'POST';
         await request('/admin/' + selected.value, {method, body: editKey.value ? {key:editKey.value, data} : data});
@@ -230,7 +233,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,

@@ -54,6 +54,8 @@ jobs:
           mkdir public
           cp -R assets js vendor index.html cuenta.html manifest.webmanifest sw.js public/
           rm -r public/js/tests
+          cp -R public/js "public/js-${GITHUB_SHA}"
+          sed -i "s|src=\"\(\./\)\?js/|src=\"js-${GITHUB_SHA}/|g" public/index.html public/cuenta.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
