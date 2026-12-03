@@ -33,6 +33,7 @@ export default `
         <button v-if="isCustomer" :aria-pressed="activePanel === 'pedidos'" @click="panel = 'pedidos'">Mis pedidos</button>
         <button v-if="isAdmin" :aria-pressed="activePanel === 'inventario'" @click="panel = 'inventario'">Inventario</button>
         <button v-if="isAdmin" :aria-pressed="activePanel === 'operaciones'" @click="panel = 'operaciones'">Operaciones</button>
+        <button v-if="isAdmin" :aria-pressed="activePanel === 'compras'" @click="panel = 'compras'">Compras a proveedores</button>
         <button v-if="isAdmin" :disabled="busy" @click="openProducts">Productos y precios</button>
         <button v-if="isAdmin" :disabled="busy" @click="run(() => {selected='factura'; panel='registros'; order=null; return loadTable()})">Facturas</button>
         <button v-if="isAdmin" :aria-pressed="activePanel === 'registros'" @click="panel = 'registros'">Tablas</button>
@@ -52,6 +53,7 @@ export default `
         </ul>
         <order-detail v-if="order" :order="order" />
       </section>
+      <purchase-panel v-if="isAdmin && activePanel === 'compras'" :options="options" />
       <inventory-panel v-if="isAdmin && activePanel === 'inventario'" />
       <div v-if="isAdmin && activePanel === 'operaciones'" class="account-panel">
         <operations-panel :busy="busy" @submit="operate"/>

@@ -1,6 +1,7 @@
 import { fieldError } from '../models/admin-validation.js';
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
+import PurchasePanel from '../components/purchase-panel.js';
 import InventoryPanel from '../components/inventory-panel.js';
 import OperationsPanel from '../components/operations-panel.js';
 import * as adminService from '../services/admin.service.js';
@@ -8,7 +9,7 @@ import OrderDetail from '../components/order-detail.js';
 import { getToken, setToken, request } from '../services/api.js';
 
 createApp({
-  components: { OrderDetail, OperationsPanel, InventoryPanel },
+  components: { PurchasePanel, OrderDetail, OperationsPanel, InventoryPanel },
   setup() {
     const user = ref(null);
     const busy = ref(false);
@@ -223,7 +224,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
