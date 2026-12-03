@@ -72,11 +72,13 @@ export default `
             <thead><tr><th scope="col" v-for="column in visibleColumns.filter(c => !c.generated)" :key="column.name">{{ displayLabel(column.name) }}</th><th scope="col">Acciones</th></tr></thead>
             <tbody><tr v-for="row in rows" :key="JSON.stringify(definition.primaryKey.map(key => row[key]))">
               <td v-for="column in visibleColumns.filter(c => !c.generated)" :key="column.name">{{ cellLabel(column,row[column.name]) }}</td>
-              <td v-if="selected === 'factura'"><button :disabled="busy" @click="openOrder(row.id_pedido)">Ver factura</button></td>
-              <td v-else-if="!definition.readonly">
+              <td>
+                <button v-if="selected === 'factura'" :disabled="busy" @click="openOrder(row.id_pedido)">Ver factura</button>
+                <template v-if="!definition.readonly">
                 <button :disabled="busy" @click="edit(row)">Editar</button>
                 <button :disabled="busy" @click="remove(row)">Eliminar</button>
-              </td><td v-else>Solo lectura</td>
+                </template><span v-else>Solo lectura</span>
+              </td>
             </tr></tbody>
           </table>
         </div>
