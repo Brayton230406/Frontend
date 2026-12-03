@@ -65,9 +65,9 @@ export default `
         <p>{{ total }} registros</p><p v-for="relation in definition.references" :key="relation.column"><small>{{relation.column}} → {{relation.table}}.{{relation.target}}</small></p>
         <div class="table-scroll">
           <table>
-            <thead><tr><th v-for="column in definition.columns" :key="column.name">{{ column.name }}</th><th>Acciones</th></tr></thead>
+            <thead><tr><th v-for="column in visibleColumns" :key="column.name">{{ column.name }}</th><th>Acciones</th></tr></thead>
             <tbody><tr v-for="row in rows" :key="JSON.stringify(definition.primaryKey.map(key => row[key]))">
-              <td v-for="column in definition.columns" :key="column.name">{{ row[column.name] }}</td>
+              <td v-for="column in visibleColumns" :key="column.name">{{ row[column.name] }}</td>
               <td v-if="selected === 'factura'"><button :disabled="busy" @click="openOrder(row.id_pedido)">Ver factura</button></td>
               <td v-if="!definition.readonly">
                 <button :disabled="busy" @click="edit(row)">Editar</button>
@@ -84,10 +84,8 @@ export default `
           <label v-for="(column,index) in editorColumns"  :key="column.name">{{ selected === 'producto' ? productLabels[column.name] : column.name }}
             <select v-if="selected === 'producto' && ['id_marca','id_presentacion'].includes(column.name)" :aria-label="productLabels[column.name]" required v-model="editor[column.name]" :disabled="busy" @change="validate(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="" disabled>Seleccionar</option><option v-for="item in productOptions[column.name]" :key="item[column.name]" :value="item[column.name]">{{item.nombre}}</option></select>
             <input v-else-if="selected === 'producto' && column.name === 'precio_base'" type="number" min="0" step="0.01" required v-model="editor.precio_base" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name">
-            <select v-else-if="selected==='producto' && column.name==='rotacion'" v-model="editor.rotacion" :disabled="busy || blocked(index)"><option value="">Predeterminado (FEFO)</option><option value="FEFO">FEFO · Primero en caducar</option><option value="FIFO">FIFO · Primero en ingresar</option></select>
             <select v-else-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
             <input v-else :aria-label="selected === 'producto' ? productLabels[column.name] : column.name" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
-          <small v-if="selected==='producto' && column.name==='ingredientes'">Opcional. Solo lo ve administración.</small>
           <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
           <template v-if="selected==='producto' && !editKey">
             <label>Stock inicial (botellas)<input required type="number" min="0" max="99999999999" step="1" v-model="initialStock" aria-describedby="stock-help"></label>

@@ -29,7 +29,9 @@ createApp({
     const offset = ref(0);
     const editKey = ref(null);
     const editor = ref({});
-    const editorColumns = computed(()=>definition.value?.columns.filter(c=>!c.generated && (!editKey.value || !definition.value.primaryKey.includes(c.name))) || []);
+    const visibleColumns = computed(() => (definition.value?.columns || []).filter(column =>
+      selected.value !== 'producto' || !['ingredientes', 'rotacion'].includes(column.name)));
+    const editorColumns = computed(()=>visibleColumns.value.filter(c=>!c.generated && (!editKey.value || !definition.value.primaryKey.includes(c.name))) || []);
     const limit = 25;
 
     async function run(work) {
@@ -117,7 +119,7 @@ createApp({
     }
     const initialStock=ref(''),stockLocation=ref('');
     const productOptions = ref({});
-    const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',ingredientes:'Ingredientes o composición interna',rotacion:'Rotación del inventario',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
+    const productLabels = {id_marca:'Marca',id_presentacion:'Presentación',sku:'Código SKU',nombre:'Nombre',descripcion:'Descripción',precio_base:'Precio en USD',activo:'Activo'};
     async function options(table) {
       const rows = [];
       let total;
@@ -183,7 +185,7 @@ createApp({
       errors.value = {};
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
-      const columns = table.columns.filter(column=>!column.generated && (!row || !table.primaryKey.includes(column.name)));
+      const columns = editorColumns.value;
       editor.value=Object.fromEntries(columns.map(column=>[column.name,row ? row[column.name] : '']));
     }
     function save() {
@@ -221,7 +223,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,
