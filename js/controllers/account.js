@@ -1,3 +1,4 @@
+import { displayLabel, displayValue, recordLabel } from '../models/admin-display.js';
 import { fieldError } from '../models/admin-validation.js';
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
@@ -34,6 +35,18 @@ createApp({
       selected.value !== 'producto' || !['ingredientes', 'rotacion'].includes(column.name)));
     const editorColumns = computed(()=>visibleColumns.value.filter(c=>!c.generated && (!editKey.value || !definition.value.primaryKey.includes(c.name))) || []);
     const limit = 25;
+    const related = ref({});
+    const loadedTable = ref('');
+    const references = computed(() => Object.fromEntries((definition.value?.references || []).map(item => [item.column,item])));
+    const pageNumber = computed(() => Math.floor(offset.value / limit) + 1);
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / limit)));
+    function relationLabel(column, value) {
+      const reference = references.value[column.name];
+      return related.value[reference.table]?.get(String(value)) ?? displayLabel(reference.table) + ' #' + value;
+    }
+    function cellLabel(column, value) {
+      return value != null && references.value[column.name] ? relationLabel(column,value) : displayValue(value,column);
+    }
 
     async function run(work) {
       if (busy.value) return;
@@ -147,7 +160,16 @@ createApp({
         const [brands,sizes,bins,warehouses,suppliers]=await Promise.all(['marca','presentacion','ubicacion','almacen','proveedor'].map(options));
         productOptions.value = {suppliers:suppliers.filter(p=>p.activo),id_marca:brands,id_presentacion:sizes,bins:bins.map(bin=>({...bin,label:(warehouses.find(w=>w.id_almacen===bin.id_almacen)?.nombre || bin.id_almacen)+' · '+bin.codigo}))};
       }
-      const result = await request(`/admin/${selected.value}?limit=${limit}&offset=${next}`);
+      const table = selected.value;
+      const relations = Object.values(references.value);
+      const targets = [...new Map(relations.map(item => [item.table,item])).values()];
+      const [result, choices] = await Promise.all([
+        request(`/admin/${table}?limit=${limit}&offset=${next}`),
+        Promise.all(targets.map(async ({table,target}) => [table,new Map((await options(table)).map(row =>
+          [String(row[target]),recordLabel(row,table,target)]))])),
+      ]);
+      related.value = Object.fromEntries(choices);
+      loadedTable.value = table;
       rows.value = result.data;
       total.value = result.meta.total;
       offset.value = next;
@@ -178,9 +200,6 @@ createApp({
     function validate(column) {
       errors.value[column.name] = fieldError(column,editor.value[column.name]);
       return !errors.value[column.name];
-    }
-    function blocked(index) {
-      return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
       supplierId.value=''; supplierCost.value='';
@@ -233,7 +252,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,blocked,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,

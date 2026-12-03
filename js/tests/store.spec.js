@@ -81,6 +81,7 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await page.getByLabel('Marca',{exact:true}).selectOption({index:1});
   await page.getByRole('button',{name:'Guardar',exact:true}).click();
   await expect(page.getByRole('status').first()).toContainText('guardado');
+  await expect(page.getByRole('navigation',{name:'Paginación de registros'})).toContainText('Página 1 de');
   const row = page.getByRole('row').filter({hasText:sku});
   while (!await row.count()) {
     const next = page.getByRole('button',{name:'Siguiente'});
@@ -117,4 +118,10 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await page.getByRole('button',{name:'Registrar compra y recibir botellas'}).click();
   await expect(page.getByText(/Compra #.*recibida/)).toBeVisible();
   expect(await stock()).toBe(before+3);
+  await page.getByRole('button',{name:'Tablas',exact:true}).click();
+  await page.getByLabel('Tabla',{exact:true}).selectOption('proveedor');
+  await page.getByLabel('Condición de pago',{exact:true}).selectOption({label:'Contado '+sku});
+  await expect(page.getByRole('columnheader',{name:'Condición de pago'})).toBeVisible();
+  await expect(page.getByRole('row').filter({hasText:'Distribuidora '+sku})).toContainText('Contado '+sku);
+
 });

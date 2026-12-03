@@ -60,26 +60,33 @@ export default `
       </div>
       <section v-if="isAdmin && definition && activePanel === 'registros'" class="account-panel">
         <h2>{{ selected === 'producto' ? 'Productos y precios' : 'Administración' }}</h2>
-        <label>Tabla <select v-model="selected" :disabled="busy" @change="run(() => loadTable())">
-          <option v-for="table in tables" :key="table.name">{{ table.name }}</option>
+        <label>Tabla <select aria-label="Tabla" v-model="selected" :disabled="busy" @change="run(() => loadTable())">
+          <option v-for="table in tables" :key="table.name" :value="table.name">{{ displayLabel(table.name) }}</option>
         </select></label>
         <order-detail v-if="order && selected === 'factura'" :order="order" />
-        <p>{{ total }} registros</p><p v-for="relation in definition.references" :key="relation.column"><small>{{relation.column}} → {{relation.table}}.{{relation.target}}</small></p>
-        <div class="table-scroll">
+        <template v-if="loadedTable === selected">
+        <p v-if="total" aria-live="polite">Mostrando {{ offset + 1 }}–{{ Math.min(offset + limit,total) }} de {{ total }} registros</p>
+        <p v-else>Esta tabla aún no tiene registros.</p>
+        <div v-if="total" class="table-scroll">
           <table>
-            <thead><tr><th v-for="column in visibleColumns" :key="column.name">{{ column.name }}</th><th>Acciones</th></tr></thead>
+            <thead><tr><th scope="col" v-for="column in visibleColumns.filter(c => !c.generated)" :key="column.name">{{ displayLabel(column.name) }}</th><th scope="col">Acciones</th></tr></thead>
             <tbody><tr v-for="row in rows" :key="JSON.stringify(definition.primaryKey.map(key => row[key]))">
-              <td v-for="column in visibleColumns" :key="column.name">{{ row[column.name] }}</td>
+              <td v-for="column in visibleColumns.filter(c => !c.generated)" :key="column.name">{{ cellLabel(column,row[column.name]) }}</td>
               <td v-if="selected === 'factura'"><button :disabled="busy" @click="openOrder(row.id_pedido)">Ver factura</button></td>
-              <td v-if="!definition.readonly">
+              <td v-else-if="!definition.readonly">
                 <button :disabled="busy" @click="edit(row)">Editar</button>
                 <button :disabled="busy" @click="remove(row)">Eliminar</button>
               </td><td v-else>Solo lectura</td>
             </tr></tbody>
           </table>
         </div>
+        <nav v-if="pageCount > 1" class="account-navigation" aria-label="Paginación de registros">
+        <button :disabled="busy || offset === 0" @click="run(() => loadTable(0))">Primera</button>
         <button :disabled="busy || offset === 0" @click="run(() => loadTable(offset - limit))">Anterior</button>
+        <span>Página {{pageNumber}} de {{pageCount}}</span>
         <button :disabled="busy || offset + limit >= total" @click="run(() => loadTable(offset + limit))">Siguiente</button>
+        <button :disabled="busy || pageNumber === pageCount" @click="run(() => loadTable((pageCount-1)*limit))">Última</button>
+        </nav>
         <form v-if="selected === 'producto' && productReady" @submit.prevent="save">
           <h3>{{ editKey ? 'Editar producto' : 'Nuevo producto' }}</h3>
           <label>Nombre<input required maxlength="180" v-model.trim="editor.nombre"></label>
@@ -103,13 +110,19 @@ export default `
         </form>
         <form v-else-if="selected !== 'producto' && !definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
           <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
-          <label v-for="(column,index) in editorColumns" :key="column.name">{{ column.name }}
-            <select v-if="column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
-            <input v-else :aria-label="column.name" v-model="editor[column.name]" :disabled="busy || blocked(index)" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
+          <label v-for="column in editorColumns" :key="column.name">{{ displayLabel(column.name) }}
+            <select v-if="references[column.name]" v-model="editor[column.name]" :aria-label="displayLabel(column.name)" :disabled="busy" :required="column.required && !column.default" @change="validate(column)">
+              <option value="">{{column.required && !column.default ? 'Seleccionar' : 'Sin selección'}}</option>
+              <option v-for="[key,label] in related[references[column.name].table]" :key="key" :value="key">{{label}}</option>
+            </select>
+            <small v-if="references[column.name] && !related[references[column.name].table]?.size">Crea primero un registro en {{ displayLabel(references[column.name].table) }}.</small>
+            <select v-else-if="!references[column.name] && column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
+            <input v-else-if="!references[column.name]" :aria-label="displayLabel(column.name)" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
           <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
-          <button :disabled="busy || blocked(editorColumns.length)">Guardar</button>
+          <button :disabled="busy">Guardar</button>
           <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
         </form>
+        </template>
       </section>
       <section v-if="activePanel === 'seguridad'" class="account-panel">
         <h2>Seguridad</h2>
