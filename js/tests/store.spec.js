@@ -64,11 +64,11 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await expect(page.getByRole('article',{name:'Factura simulada'})).toContainText('Total facturado USD');
   await page.getByRole('button',{name:'Productos y precios'}).click();
   const sku = 'TEST-' + randomUUID().slice(0,8);
-  await page.getByLabel('Marca',{exact:true}).selectOption({index:1});
-  await page.getByLabel('Presentación',{exact:true}).selectOption({index:1});
-  await page.getByLabel('Código SKU').fill(sku);
   await page.getByLabel('Nombre',{exact:true}).fill('Producto de prueba');
   await page.getByLabel('Precio en USD').fill('12.50');
+  await page.getByLabel('Código SKU').fill(sku);
+  await page.getByLabel('Presentación',{exact:true}).selectOption({index:1});
+  await page.getByLabel('Marca',{exact:true}).selectOption({index:1});
   await page.getByRole('button',{name:'Guardar',exact:true}).click();
   await expect(page.getByRole('status').first()).toContainText('guardado');
   const row = page.getByRole('row').filter({hasText:sku});

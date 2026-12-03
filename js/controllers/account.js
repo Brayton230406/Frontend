@@ -172,6 +172,7 @@ createApp({
       return !errors.value[column.name];
     }
     function blocked(index) {
+      if (selected.value === 'producto') return false;
       return editorColumns.value.slice(0,index).some(column=>pending.value[column.name] || errors.value[column.name] || Boolean(fieldError(column,editor.value[column.name])));
     }
     function edit(row) {
