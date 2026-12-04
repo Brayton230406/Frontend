@@ -1,5 +1,5 @@
 import { displayLabel, displayValue, recordLabel } from '../models/admin-display.js';
-import { fieldError } from '../models/admin-validation.js';
+import { fieldControl, fieldError, fieldHint } from '../models/admin-validation.js';
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
 import PurchasePanel from '../components/purchase-panel.js';
@@ -179,26 +179,6 @@ createApp({
       productReady.value = selected.value === 'producto';
     }
     const errors = ref({});
-    const pending = ref({});
-    let editorVersion = 0;
-    async function verifyReference(column) {
-      const version = editorVersion;
-      const value = editor.value[column.name];
-      pending.value[column.name] = false;
-      if (!validate(column) || value === '' || value == null) return;
-      const ref = definition.value.references.find(r=>r.column === column.name);
-      const target = tables.value.find(t=>t.name === ref?.table);
-      if (!target || target.primaryKey.length !== 1 || target.primaryKey[0] !== ref.target) return;
-      pending.value[column.name] = true;
-      try {
-        await request('/admin/' + ref.table + '/registro?' + new URLSearchParams({[ref.target]:value}));
-      } catch (error) {
-        if (version === editorVersion && editor.value[column.name] === value)
-          errors.value[column.name] = error.status === 404 ? 'No existe ese registro relacionado.' : error.message;
-      } finally {
-        if (version === editorVersion && editor.value[column.name] === value) pending.value[column.name] = false;
-      }
-    }
     function validate(column) {
       errors.value[column.name] = fieldError(column,editor.value[column.name]);
       return !errors.value[column.name];
@@ -206,8 +186,6 @@ createApp({
     function edit(row) {
       supplierId.value=''; supplierCost.value='';
       initialStock.value=''; stockLocation.value=productOptions.value.bins?.length===1?productOptions.value.bins[0].id_ubicacion:'';
-      editorVersion++;
-      pending.value = {};
       errors.value = {};
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
@@ -228,7 +206,7 @@ createApp({
       return run(async () => {
         const invalid = editorColumns.value.find(column => !validate(column));
         if (invalid) {
-          status.value = (productLabels[invalid.name] || invalid.name) + ' · ' + errors.value[invalid.name];
+          status.value = (productLabels[invalid.name] || displayLabel(invalid.name)) + ' · ' + errors.value[invalid.name];
           return;
         }
         const data={};
@@ -265,7 +243,7 @@ createApp({
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {operationVersion,productPackUnits,displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {fieldControl,fieldHint,operationVersion,productPackUnits,displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,

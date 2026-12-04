@@ -57,3 +57,21 @@
   .account-order-actions { grid-column: 1 / -1; }
 }
 #account-view[hidden] { display: none; }
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.admin-field {
+  display: grid;
+  gap: .3rem;
+  align-content: start;
+  min-width: 0;
+}
+.admin-field > label { font-weight: 650; }
+.admin-field-note { color: #4c5b4d; font-size: .875rem; }
+.admin-field-error { color: #942126; font-size: .875rem; }
+.admin-field small:empty { display: none; }
+.admin-field [aria-invalid="true"] { border-color: #942126; }

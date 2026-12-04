@@ -21,3 +21,28 @@ export function fieldError(column, value) {
   if (type.startsWith('TIMESTAMP') && !Number.isFinite(Date.parse(text))) return 'Introduce una fecha y hora válidas.';
   return '';
 }
+
+export function fieldControl(column) {
+  const {name,type} = column;
+  if (type === 'DATE') return {type:'date'};
+  if (type.startsWith('TIMESTAMP')) return {type:'datetime-local',step:'0.001'};
+  if (/correo|email/.test(name)) return {type:'email',autocomplete:'off',maxLength:254};
+  if (/telefono|celular/.test(name)) return {type:'tel',autocomplete:'off',maxLength:30};
+  if (/^url_/.test(name)) return {type:'url'};
+  // Conserva la precisión de enteros largos y decimales al escribirlos.
+  if (/^(BIGINT|INTEGER|SMALLINT)$/.test(type)) return {type:'text',inputmode:'numeric'};
+  if (type.startsWith('NUMERIC')) return {type:'text',inputmode:'decimal'};
+  const length = /^(?:VAR)?CHAR\((\d+)\)/.exec(type);
+  return {type:'text',maxLength:length ? Number(length[1]) : undefined};
+}
+
+const hints = {
+  dias_credito:'Escribe 0 para pago al contado o el número de días acordado.',
+  unidades_pack:'Escribe 1 para una botella, 6 para un six-pack o 12 para una caja de 12.',
+  fecha_caducidad:'Elige la fecha que figura en el lote.',
+  identificacion_fiscal:'Usa el número de identificación que figura en el registro del proveedor.',
+};
+
+export function fieldHint(column) {
+  return hints[column.name];
+}

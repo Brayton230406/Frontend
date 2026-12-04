@@ -112,15 +112,33 @@ export default `
         </form>
         <form v-else-if="selected !== 'producto' && !definition.readonly && (editKey || selected !== 'usuario')" @submit.prevent="save">
           <h3>{{ editKey ? 'Editar registro' : 'Nuevo registro' }}</h3>
-          <label v-for="column in editorColumns" :key="column.name">{{ displayLabel(column.name) }}
-            <select v-if="references[column.name]" v-model="editor[column.name]" :aria-label="displayLabel(column.name)" :disabled="busy" :required="column.required && !column.default" @change="validate(column)">
-              <option value="">{{column.required && !column.default ? 'Seleccionar' : 'Sin selección'}}</option>
-              <option v-for="[key,label] in related[references[column.name].table]" :key="key" :value="key">{{label}}</option>
-            </select>
-            <small v-if="references[column.name] && !related[references[column.name].table]?.size">Crea primero un registro en {{ displayLabel(references[column.name].table) }}.</small>
-            <select v-else-if="!references[column.name] && column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
-            <input v-else-if="!references[column.name]" :aria-label="displayLabel(column.name)" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : column.type.startsWith('TIMESTAMP') ? 'datetime-local' : 'text'" :step="column.type.startsWith('TIMESTAMP') ? '0.001' : undefined" >
-          <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
+          <div class="admin-form-grid">
+            <div v-for="column in editorColumns" :key="column.name" class="admin-field">
+              <label :for="'admin-'+column.name">{{ displayLabel(column.name) }}</label>
+              <span class="admin-field-note">{{ column.required && !column.default ? 'Obligatorio' : column.default && !editKey ? 'Valor automático si lo dejas vacío' : 'Opcional' }}</span>
+              <select v-if="references[column.name]" :id="'admin-'+column.name" v-model="editor[column.name]"
+                :disabled="busy" :required="column.required && !column.default" @change="validate(column)"
+                :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'help-'+column.name+' error-'+column.name">
+                <option value="">{{column.required && !column.default ? 'Seleccionar' : 'Sin selección'}}</option>
+                <option v-for="[key,label] in related[references[column.name].table]" :key="key" :value="key">{{label}}</option>
+              </select>
+              <select v-else-if="column.type==='BOOLEAN'" :id="'admin-'+column.name" v-model="editor[column.name]"
+                :disabled="busy" :required="column.required && !column.default" @change="validate(column)"
+                :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'help-'+column.name+' error-'+column.name">
+                <option value="">{{column.default ? 'Usar el valor predeterminado' : 'Seleccionar'}}</option>
+                <option :value="true">Sí</option><option :value="false">No</option>
+              </select>
+              <input v-else :id="'admin-'+column.name" v-bind="fieldControl(column)" v-model="editor[column.name]"
+                :disabled="busy" :required="column.required && !column.default" @blur="validate(column)" @input="errors[column.name]=''"
+                :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'help-'+column.name+' error-'+column.name">
+              <small :id="'help-'+column.name" class="admin-field-note">
+                {{ references[column.name] && !related[references[column.name].table]?.size
+                  ? 'Crea primero un registro en ' + displayLabel(references[column.name].table) + '.'
+                  : fieldHint(column) }}
+              </small>
+              <small :id="'error-'+column.name" class="admin-field-error" aria-live="polite">{{errors[column.name]}}</small>
+            </div>
+          </div>
           <button :disabled="busy">Guardar</button>
           <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
         </form>
