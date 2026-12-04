@@ -131,7 +131,7 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await credit.press('Tab');
   await expect(page.getByText('El valor debe ser cero o positivo.')).toBeVisible();
   await page.getByLabel('Tabla',{exact:true}).selectOption('lote');
-  await page.getByRole('button',{name:'Elegir fecha'}).click();
+  await page.locator('#admin-fecha_caducidad').click();
   const calendar = page.getByRole('group',{name:'Calendario'});
   await expect(calendar).toBeVisible();
   await calendar.getByRole('button',{name:'Hoy',exact:true}).click();
