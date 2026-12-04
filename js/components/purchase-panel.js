@@ -10,6 +10,26 @@ export default {
     const supplier = ref('');
     const location = ref('');
     const orderOnly = ref(false);
+    const pendingId = ref('');
+    const receiptLines = ref([]);
+    function selectPending() {
+      receiptLines.value = lists.value.detalle_compra.filter(row => row.id_compra === pendingId.value).map(row => {
+        const received = lists.value.detalle_recepcion.filter(item => item.id_detalle_compra === row.id_detalle_compra)
+          .reduce((sum,item) => sum + Math.round(Number(item.cantidad_recibida)*1000),0);
+        return {...row, remaining:(Math.round(Number(row.cantidad)*1000)-received)/1000, id_lote:'', cantidad:''};
+      }).filter(row=>row.remaining>0);
+    }
+    function receivePending() {
+      const items = receiptLines.value.filter(line=>Number(line.cantidad)>0);
+      return run(async () => {
+        if (!items.length) throw new Error('Indica cuántas unidades llegaron.');
+        const {data} = await operate('recibir',{id_compra:pendingId.value,id_ubicacion:location.value,items});
+        await loadLists();
+        pendingId.value = '';
+        receiptLines.value = [];
+        message.value = 'Recepción #' + data.id_recepcion_compra + ' guardada en el Kardex.';
+      });
+    }
     const lines = ref([blankLine()]);
     const busy = ref(false);
     const message = ref('');
@@ -22,12 +42,11 @@ export default {
       catch (error) { message.value = error.message; }
       finally { busy.value = false; }
     }
-    function load() {
-      return run(async () => {
-        const tables = ['proveedor','condicion_pago','producto','ubicacion','almacen','lote','presentacion'];
-        lists.value = Object.fromEntries(await Promise.all(tables.map(async table => [table,await props.options(table)])));
-      });
+    async function loadLists() {
+      const tables = ['proveedor','condicion_pago','producto','ubicacion','almacen','lote','presentacion','compra','detalle_compra','detalle_recepcion'];
+      lists.value = Object.fromEntries(await Promise.all(tables.map(async table => [table,await props.options(table)])));
     }
+    function load() { return run(loadLists); }
     function addSupplier(event) {
       const form = event.currentTarget;
       return run(async () => {
@@ -46,12 +65,14 @@ export default {
       return run(async () => {
         const {data} = await operate('compra-recibida',{id_proveedor:supplier.value,id_ubicacion:location.value,items:lines.value,solicitud:requestId,solo_orden:orderOnly.value});
         message.value = orderOnly.value ? 'Orden de compra #' + data.id_compra + ' confirmada. Registra la recepción cuando llegue la mercadería.' : 'Compra #' + data.id_compra + ' recibida. El inventario y el Kardex ya registran la entrada.';
+        if (orderOnly.value) lists.value.compra = await props.options('compra');
+        if (orderOnly.value) lists.value.detalle_compra = await props.options('detalle_compra');
         lines.value = [blankLine()];
         requestId = crypto.randomUUID();
       });
     }
     onMounted(load);
-    return {orderOnly,lists,supplier,location,lines,busy,message,load,addSupplier,receive,blankLine,packUnits};
+    return {pendingId,receiptLines,selectPending,receivePending,orderOnly,lists,supplier,location,lines,busy,message,load,addSupplier,receive,blankLine,packUnits};
   },
   template: `
     <section class="account-panel"><h2>Compras a proveedores</h2>
@@ -65,6 +86,20 @@ export default {
             <label>Condición de pago<select required name="id_condicion_pago"><option value="">Seleccionar</option><option v-for="c in lists.condicion_pago" :value="c.id_condicion_pago">{{c.nombre}}</option></select></label>
             <small v-if="!lists.condicion_pago.length">Registra una condición en Tablas → condicion_pago.</small>
             <button :disabled="busy">Guardar proveedor</button>
+          </form>
+        </details>
+        <details><summary>Recibir una orden pendiente</summary>
+          <form @submit.prevent="receivePending">
+            <label>Orden de compra<select v-model="pendingId" required @change="selectPending"><option value="">Seleccionar</option>
+              <option v-for="c in lists.compra.filter(c=>['confirmada','parcial'].includes(c.estado))" :value="c.id_compra">Compra #{{c.id_compra}} · {{lists.proveedor.find(p=>p.id_proveedor===c.id_proveedor)?.razon_social}}</option>
+            </select></label>
+            <label>Bodega y ubicación<select v-model="location" required><option value="">Seleccionar</option><option v-for="u in lists.ubicacion" :value="u.id_ubicacion">{{lists.almacen.find(a=>a.id_almacen===u.id_almacen)?.nombre}} · {{u.codigo}}</option></select></label>
+            <fieldset v-for="line in receiptLines" :key="line.id_detalle_compra">
+              <legend>{{ lists.producto.find(p=>p.id_producto===line.id_producto)?.nombre }}</legend>
+              <label>Unidades mínimas recibidas ({{line.remaining}} pendientes)<input type="number" min="0" :max="line.remaining" step="0.001" v-model="line.cantidad"></label>
+              <label>Lote<select v-model="line.id_lote" :required="Number(line.cantidad)>0"><option value="">Seleccionar lote</option><option v-for="l in lists.lote.filter(l=>l.id_producto===line.id_producto)" :value="l.id_lote">{{l.codigo_lote}} · {{l.fecha_caducidad || 'Sin vencimiento'}}</option></select></label>
+            </fieldset>
+            <button :disabled="busy || !receiptLines.length">Guardar recepción</button>
           </form>
         </details>
         <form @submit.prevent="receive">
