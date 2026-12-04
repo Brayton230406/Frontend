@@ -1,5 +1,5 @@
 export function fieldError(column, value) {
-  const text = String(value ?? '').trim();
+  const text = String(normalizeField(column,value) ?? '').trim();
   if (!text) return column.required && !column.default ? 'Completa este campo.' : '';
   const type = column.type;
   const length = /^(?:VAR)?CHAR\((\d+)\)/.exec(type);
@@ -17,7 +17,8 @@ export function fieldError(column, value) {
     if (whole.replace(/^0+/,'').length > decimal[1]-decimal[2] || fraction.length>Number(decimal[2])) return 'Revisa el tamaño del número y sus decimales.';
   }
   if (/correo|email/.test(column.name) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Introduce un correo válido.';
-  if (/^precio|^costo|^importe|^subtotal|^total/.test(column.name) && Number(value)<0) return 'El valor debe ser cero o positivo.';
+  if (column.name==='unidades_pack' && Number(text)<1) return 'Indica al menos una unidad por empaque.';
+  if (/^(precio|costo|importe|subtotal|total|dias_credito)/.test(column.name) && Number(text)<0) return 'El valor debe ser cero o positivo.';
   if (type.startsWith('TIMESTAMP') && !Number.isFinite(Date.parse(text))) return 'Introduce una fecha y hora válidas.';
   return '';
 }
@@ -45,4 +46,10 @@ const hints = {
 
 export function fieldHint(column) {
   return hints[column.name];
+}
+
+export function normalizeField(column,value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return column.type.startsWith('NUMERIC') ? trimmed.replace(',', '.') : trimmed;
 }

@@ -124,6 +124,12 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await expect(page.getByRole('columnheader',{name:'Condición de pago'})).toBeVisible();
   await expect(page.getByRole('row').filter({hasText:'Distribuidora '+sku})).toContainText('Contado '+sku);
 
+  await page.getByLabel('Tabla',{exact:true}).selectOption('condicion_pago');
+  const credit = page.getByLabel('Días de crédito',{exact:true});
+  await expect(credit).toHaveAttribute('inputmode','numeric');
+  await credit.fill('-2');
+  await credit.press('Tab');
+  await expect(page.getByText('El valor debe ser cero o positivo.')).toBeVisible();
   await page.getByLabel('Tabla',{exact:true}).selectOption('lote');
   await expect(page.getByLabel('Fecha de caducidad',{exact:true})).toHaveAttribute('type','date');
   await page.getByRole('button',{name:'Operaciones',exact:true}).click();

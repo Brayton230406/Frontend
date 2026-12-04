@@ -1,5 +1,5 @@
 const labels = {
-  sku: 'Código SKU', razon_social: 'Razón social', identificacion_fiscal: 'Identificación fiscal',
+  dias_credito: 'Días de crédito', unidades_pack: 'Unidades por empaque', sku: 'Código SKU', razon_social: 'Razón social', identificacion_fiscal: 'Identificación fiscal',
   precio_base: 'Precio de venta (USD)', costo: 'Costo (USD)', codigo_lote: 'Código de lote',
   fecha_caducidad: 'Fecha de caducidad', id_cliente: 'Cliente', id_usuario: 'Usuario',
   id_condicion_pago: 'Condición de pago', id_almacen: 'Almacén', id_ubicacion: 'Ubicación',

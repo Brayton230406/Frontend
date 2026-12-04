@@ -1,5 +1,5 @@
 import { displayLabel, displayValue, recordLabel } from '../models/admin-display.js';
-import { fieldControl, fieldError, fieldHint } from '../models/admin-validation.js';
+import { fieldControl, fieldError, fieldHint, normalizeField } from '../models/admin-validation.js';
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
 import PurchasePanel from '../components/purchase-panel.js';
@@ -211,7 +211,7 @@ createApp({
         }
         const data={};
         for(const column of editorColumns.value) {
-          let value=editor.value[column.name];
+          let value=normalizeField(column,editor.value[column.name]);
           if(value==='' || value==null){if(editKey.value && !column.required)data[column.name]=null;continue;}
           if(column.type.startsWith('TIMESTAMP')) value=new Date(value).toISOString();
           if(column.type==='BOOLEAN')value=value===true || value==='true';
