@@ -93,8 +93,15 @@ export default {
       });
     }
 
+    function saveRotation(event) {
+      const rotacion = new FormData(event.currentTarget).get('rotacion');
+      return run(async () => {
+        await request('/admin/inventario/'+productId.value+'/rotacion',{method:'PATCH',body:{rotacion}});
+        message.value = 'Regla de salida guardada para este producto.';
+      });
+    }
     onMounted(refresh);
-    return { productLots,lotId,expiry,movements,ledgerOffset,ledger,locations, warehouseNames, search, productId, locationId, busy, message, filtered,
+    return { saveRotation,productLots,lotId,expiry,movements,ledgerOffset,ledger,locations, warehouseNames, search, productId, locationId, busy, message, filtered,
       selected, offset, total, run, fetchProducts, refresh, createLocation, countStock };
   },
   template: `
@@ -139,9 +146,17 @@ export default {
         </form>
       </div>
       <section v-if="selected"><h3>Kardex · {{selected.name}}</h3>
+        <form :key="productId" @submit.prevent="saveRotation">
+          <label>Regla de salida<select name="rotacion" required>
+            <option value="">Elige una regla para este producto</option>
+            <option value="FEFO">Primero el lote que vence antes (FEFO)</option>
+            <option value="FIFO">Primero el lote que ingresó antes (FIFO)</option>
+          </select></label>
+          <button :disabled="busy">Guardar regla de salida</button>
+        </form>
         <p v-if="!movements.length">Sin movimientos en esta página.</p>
-        <div v-else class="table-scroll"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Lote</th><th>Ubicación</th><th>Unidades</th><th>Observación</th></tr></thead>
-        <tbody><tr v-for="m in movements" :key="m.id_movimiento_inventario"><td>{{ new Date(m.fecha).toLocaleString('es-EC') }}</td><td>{{m.movimiento}}</td><td>{{m.codigo_lote || 'Sin lote'}}</td><td>{{m.ubicacion}}</td><td>{{m.unidades}}</td><td>{{m.referencia}}</td></tr></tbody></table></div>
+        <div v-else class="table-scroll"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Lote</th><th>Ubicación</th><th>Unidades</th><th>Costo unitario (USD)</th><th>Valor de entrada (USD)</th><th>Observación</th></tr></thead>
+        <tbody><tr v-for="m in movements" :key="m.id_movimiento_inventario"><td>{{ new Date(m.fecha).toLocaleString('es-EC') }}</td><td>{{m.movimiento}}</td><td>{{m.codigo_lote || 'Sin lote'}}</td><td>{{m.ubicacion}}</td><td>{{m.unidades}}</td><td>{{m.costo_unitario ?? "—"}}</td><td>{{m.costo_entrada ?? "—"}}</td><td>{{m.referencia}}</td></tr></tbody></table></div>
         <button :disabled="busy || !ledgerOffset" @click="run(()=>ledger(ledgerOffset-25))">Movimientos anteriores en la lista</button>
         <button :disabled="busy || movements.length<25" @click="run(()=>ledger(ledgerOffset+25))">Más movimientos</button>
       </section>

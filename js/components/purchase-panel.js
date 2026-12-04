@@ -1,7 +1,7 @@
 import { ref, onMounted } from '../../vendor/vue.js';
 import { create, operate } from '../services/admin.service.js';
 
-const blankLine = () => ({id_producto:'', id_lote:'', cantidad:'', costo:''});
+const blankLine = () => ({id_producto:'', id_lote:'', cantidad:'', costo:'', unidades_por_compra:1});
 
 export default {
   props: { options: {type:Function, required:true} },
@@ -71,11 +71,15 @@ export default {
           <label>Ubicación de recepción<select required v-model="location"><option value="">Seleccionar</option><option v-for="u in lists.ubicacion" :value="u.id_ubicacion">{{lists.almacen.find(a=>a.id_almacen===u.id_almacen)?.nombre}} · {{u.codigo}}</option></select></label>
           <p>Registra las botellas cuando lleguen. Si es un producto nuevo, créalo primero en Productos y precios con stock inicial cero.</p>
           <fieldset v-for="(line,i) in lines" :key="i"><legend>Producto {{i+1}}</legend>
-            <label>Producto recibido<select required v-model="line.id_producto" @change="line.id_lote=''"><option value="">Seleccionar</option><option v-for="p in lists.producto.filter(p=>p.activo)" :value="p.id_producto" :disabled="lines.some(other=>other!==line && other.id_producto===p.id_producto)">{{p.nombre}} · {{p.sku}}</option></select></label>
-            <label>Lote<select v-model="line.id_lote"><option value="">Sin lote</option><option v-for="l in lists.lote.filter(l=>l.id_producto===line.id_producto)" :value="l.id_lote">{{l.codigo_lote}} {{l.fecha_caducidad}}</option></select></label>
+            <label>Producto recibido<select required v-model="line.id_producto" @change="line.id_lote=''; line.unidades_por_compra=1"><option value="">Seleccionar</option><option v-for="p in lists.producto.filter(p=>p.activo)" :value="p.id_producto" :disabled="lines.some(other=>other!==line && other.id_producto===p.id_producto)">{{p.nombre}} · {{p.sku}}</option></select></label>
+            <label v-if="packUnits(line.id_producto)===1">Cómo llegó<select v-model.number="line.unidades_por_compra">
+              <option :value="1">Unidades sueltas</option><option :value="6">Six-pack de 6</option><option :value="12">Caja de 12</option><option :value="24">Caja de 24</option>
+            </select></label>
+            <label>Lote<select v-model="line.id_lote" :required="line.unidades_por_compra>1"><option value="">Sin lote</option><option v-for="l in lists.lote.filter(l=>l.id_producto===line.id_producto)" :value="l.id_lote">{{l.codigo_lote}} {{l.fecha_caducidad}}</option></select></label>
             <p v-if="packUnits(line.id_producto)>1">Cada pack contiene {{packUnits(line.id_producto)}} botellas. Registra cuántos packs cerrados recibiste.</p>
-            <label>{{packUnits(line.id_producto)>1 ? 'Packs recibidos' : 'Botellas recibidas'}}<input required type="number" min="1" step="1" max="99999999999" v-model="line.cantidad"></label>
-            <label>{{packUnits(line.id_producto)>1 ? 'Costo por pack (USD)' : 'Costo por botella (USD)'}}<input required type="number" min="0" step="0.01" v-model="line.costo"></label>
+            <label>{{packUnits(line.id_producto)>1 || line.unidades_por_compra>1 ? 'Packs recibidos' : 'Botellas recibidas'}}<input required type="number" min="1" step="1" max="99999999999" v-model="line.cantidad"></label>
+            <label>{{packUnits(line.id_producto)>1 || line.unidades_por_compra>1 ? 'Costo por pack (USD)' : 'Costo por botella (USD)'}}<input required type="number" min="0" step="0.01" v-model="line.costo"></label>
+            <small v-if="line.unidades_por_compra>1">Se sumarán {{Number(line.cantidad || 0)*line.unidades_por_compra}} unidades al inventario del producto.</small>
             <button v-if="lines.length>1" type="button" :disabled="busy" @click="lines.splice(i,1)">Quitar línea</button>
           </fieldset>
           <button type="button" :disabled="busy || lines.length>=100" @click="lines.push(blankLine())">Agregar otro producto</button>
