@@ -3,6 +3,7 @@ import { fieldControl, fieldError, fieldHint, normalizeField } from '../models/a
 import template from '../views/account.js';
 import { createApp, ref, computed, onMounted } from '../../vendor/vue.js';
 import PurchasePanel from '../components/purchase-panel.js';
+import AdminDatePicker from '../components/admin-date-picker.js';
 import InventoryPanel from '../components/inventory-panel.js';
 import OperationsPanel from '../components/operations-panel.js';
 import * as adminService from '../services/admin.service.js';
@@ -10,7 +11,7 @@ import OrderDetail from '../components/order-detail.js';
 import { getToken, setToken, request } from '../services/api.js';
 
 createApp({
-  components: { PurchasePanel, OrderDetail, OperationsPanel, InventoryPanel },
+  components: { AdminDatePicker, PurchasePanel, OrderDetail, OperationsPanel, InventoryPanel },
   setup() {
     const user = ref(null);
     const busy = ref(false);
@@ -213,7 +214,7 @@ createApp({
         for(const column of editorColumns.value) {
           let value=normalizeField(column,editor.value[column.name]);
           if(value==='' || value==null){if(editKey.value && !column.required)data[column.name]=null;continue;}
-          if(column.type.startsWith('TIMESTAMP')) value=new Date(value).toISOString();
+          if(column.type.startsWith('TIMESTAMP')) value=new Date(value.length===10 ? value+'T00:00:00' : value).toISOString();
           if(column.type==='BOOLEAN')value=value===true || value==='true';
           data[column.name]=value;
         }

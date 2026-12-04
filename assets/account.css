@@ -75,3 +75,29 @@
 .admin-field-error { color: #942126; font-size: .875rem; }
 .admin-field small:empty { display: none; }
 .admin-field [aria-invalid="true"] { border-color: #942126; }
+
+.admin-calendar-trigger { width: 100%; text-align: left; }
+.admin-calendar-trigger span { margin-right: .4rem; }
+.admin-calendar-popup {
+  margin-top: .45rem;
+  padding: .65rem;
+  border: 1px solid #a8b9a5;
+  border-radius: .8rem;
+  background: #fff;
+}
+.admin-calendar-header, .admin-calendar-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.admin-calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .15rem;
+  margin: .45rem 0;
+  text-align: center;
+}
+.admin-calendar-days button { min-width: 0; padding: .4rem 0; }
+.admin-calendar-days button[aria-pressed="true"] { background: #203b2a; color: white; }
+.admin-calendar-time label { flex: 1; }

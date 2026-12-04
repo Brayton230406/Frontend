@@ -128,6 +128,19 @@ export default `
                 <option value="">{{column.default ? 'Usar el valor predeterminado' : 'Seleccionar'}}</option>
                 <option :value="true">Sí</option><option :value="false">No</option>
               </select>
+              <admin-date-picker v-else-if="column.type==='DATE' || column.type.startsWith('TIMESTAMP')"
+                :field-id="'admin-'+column.name" v-model="editor[column.name]" :disabled="busy"
+                :required="column.required && !column.default" :timed="column.type.startsWith('TIMESTAMP') && !(selected==='compra' && column.name==='fecha')"
+                @validate="validate(column)" />
+              <select v-else-if="selected==='compra' && column.name==='estado'" :id="'admin-'+column.name" v-model="editor.estado" :disabled="busy">
+                <option value="">Borrador (predeterminado)</option><option value="borrador">Borrador</option><option value="confirmada">Confirmada</option>
+                <option v-if="editKey && editor.estado==='parcial'" value="parcial">Recibida parcialmente</option>
+                <option v-if="editKey && editor.estado==='recibida'" value="recibida">Recibida</option><option value="anulada">Anulada</option>
+              </select>
+              <select v-else-if="selected==='compra' && column.name==='moneda'" :id="'admin-'+column.name" v-model="editor.moneda" :disabled="busy">
+                <option value="">Dólar estadounidense (predeterminado)</option><option value="USD">Dólar estadounidense (USD)</option>
+                <option v-if="editor.moneda && editor.moneda!=='USD'" :value="editor.moneda">{{editor.moneda}}</option>
+              </select>
               <input v-else :id="'admin-'+column.name" v-bind="fieldControl(column)" v-model="editor[column.name]"
                 :disabled="busy" :required="column.required && !column.default" @blur="validate(column)" @input="errors[column.name]=''"
                 :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'help-'+column.name+' error-'+column.name">
