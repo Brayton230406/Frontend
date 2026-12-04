@@ -84,7 +84,7 @@ export default {
         <label>{{label}}{{required ? '' : ' (opcional)'}}
           <input v-if="isInput(type)" :type="type" v-model="values[name]" :required="required" :disabled="busy" :maxlength="max"
             :min="type==='number' ? '0.01' : undefined" :step="type==='number' ? '0.01' : undefined">
-          <select v-else v-model="values[name]" :required="required" :disabled="busy" @change="name==='id_pedido' && (values.id_datos_facturacion='')">
+          <select v-else :aria-label="label" v-model="values[name]" :required="required" :disabled="busy" @change="name==='id_pedido' && (values.id_datos_facturacion='')">
             <option value="">{{required ? 'Seleccionar' : 'Sin selección'}}</option>
             <option v-for="row in choices(name,type)" :key="row[name]" :value="row[name]">{{recordName(row,type,name)}}</option>
           </select>
