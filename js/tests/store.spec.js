@@ -124,4 +124,10 @@ test('Administración de productos desde el formulario', async ({page}) => {
   await expect(page.getByRole('columnheader',{name:'Condición de pago'})).toBeVisible();
   await expect(page.getByRole('row').filter({hasText:'Distribuidora '+sku})).toContainText('Contado '+sku);
 
+  await page.getByLabel('Tabla',{exact:true}).selectOption('lote');
+  await expect(page.getByLabel('Fecha de caducidad',{exact:true})).toHaveAttribute('type','date');
+  await page.getByRole('button',{name:'Operaciones',exact:true}).click();
+  await page.getByLabel('¿Qué quieres hacer?').selectOption('pagar');
+  await expect(page.getByLabel('Factura',{exact:true})).toHaveJSProperty('tagName','SELECT');
+  await expect(page.getByLabel('Importe recibido (USD)',{exact:true})).toHaveAttribute('min','0.01');
 });
