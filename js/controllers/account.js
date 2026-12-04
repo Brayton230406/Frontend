@@ -15,6 +15,7 @@ createApp({
     const user = ref(null);
     const busy = ref(false);
     const status = ref('');
+    const operationVersion = ref(0);
     const mode = ref('login');
     const panel = ref('inventario');
     const signedIn = computed(() => Boolean(user.value));
@@ -211,7 +212,17 @@ createApp({
       const table = definition.value;
       editKey.value = row ? Object.fromEntries(table.primaryKey.map(key => [key, row[key]])) : null;
       const columns = editorColumns.value;
-      editor.value=Object.fromEntries(columns.map(column=>[column.name,row ? row[column.name] : (selected.value==='producto' && column.name==='activo' ? true : '')]));
+      editor.value=Object.fromEntries(columns.map(column=>{
+        const value = row ? row[column.name] ?? '' : (selected.value==='producto' && column.name==='activo' ? true : '');
+        return [column.name,editorDate(column,value)];
+      }));
+    }
+    function editorDate(column,value) {
+      if (!value) return value;
+      if (column.type==='DATE') return String(value).slice(0,10);
+      if (!column.type.startsWith('TIMESTAMP')) return value;
+      const date = new Date(value);
+      return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,23);
     }
     function save() {
       return run(async () => {
@@ -223,7 +234,8 @@ createApp({
         const data={};
         for(const column of editorColumns.value) {
           let value=editor.value[column.name];
-          if(value==='' || value==null){if(editKey.value)data[column.name]=null;continue;}
+          if(value==='' || value==null){if(editKey.value && !column.required)data[column.name]=null;continue;}
+          if(column.type.startsWith('TIMESTAMP')) value=new Date(value).toISOString();
           if(column.type==='BOOLEAN')value=value===true || value==='true';
           data[column.name]=value;
         }
@@ -247,13 +259,13 @@ createApp({
     function operate({name,data}) {
       return run(async()=>{
         await adminService.operate(name,data);
-        await loadTable(offset.value);
+        operationVersion.value++;
         if(user.value.roles.includes('cliente'))await loadOrders();
         status.value = 'Operación completada.';
       });
     }
     onMounted(() => { if (getToken()) run(loadAccount); });
-    return {productPackUnits,displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
+    return {operationVersion,productPackUnits,displayLabel,cellLabel,references,related,pageNumber,pageCount,loadedTable,supplierId,supplierCost,productReady,options,visibleColumns,initialStock,stockLocation,verifyReference,validate,errors,openProducts,productOptions,productLabels,user,busy,status,mode,panel,signedIn,isCustomer,isAdmin,activePanel,changePassword,orders,order,tables,selected,definition,rows,total,offset,limit,
       editor,editorColumns,editKey,login,register,logout,openOrder,pay,cancel,run,loadTable,edit,save,remove,operate};
   },
   template,

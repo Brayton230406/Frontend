@@ -111,6 +111,7 @@ export default {
       <div class="inventory-grid">
         <form @submit.prevent="countStock">
           <h3>Registrar conteo físico</h3>
+          <p>Compara lo que hay en la bodega con el inventario. Escribe el total que queda en la ubicación y el motivo del ajuste. El Kardex registra la diferencia.</p>
           <p class="account-muted">Ingresa el total contado que queda en la ubicación y lote elegidos tras el ajuste.</p>
           <label>Buscar producto <input v-model="search" type="search" placeholder="Nombre de la botella"></label>
           <label>Producto
@@ -138,6 +139,7 @@ export default {
         </form>
         <form @submit.prevent="createLocation">
           <h3>Crear ubicación</h3>
+          <p>Registra el lugar donde se guarda la mercadería. Podrás seleccionarlo al recibir una compra o ajustar el inventario.</p>
           <label>Nombre del almacén <input name="almacen" required maxlength="100" autocomplete="off"></label>
           <label>Dirección del almacén <input name="direccion" required maxlength="300" autocomplete="street-address"></label>
           <label>Código de ubicación <input name="codigo" required maxlength="40" placeholder="Ej. VITRINA-01"></label>
@@ -145,7 +147,7 @@ export default {
           <button type="button" class="secondary" :disabled="busy" @click="refresh">Actualizar listas</button>
         </form>
       </div>
-      <section v-if="selected"><h3>Kardex · {{selected.name}}</h3>
+      <section v-if="selected"><h3>Kardex · {{selected.name}}</h3><p>Consulta las entradas, salidas y ajustes de este producto por fecha, lote y ubicación.</p>
         <form :key="productId" @submit.prevent="saveRotation">
           <label>Regla de salida<select name="rotacion" required>
             <option value="">Elige una regla para este producto</option>

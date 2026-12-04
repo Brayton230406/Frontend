@@ -56,7 +56,7 @@ export default `
       <purchase-panel v-if="isAdmin && activePanel === 'compras'" :options="options" />
       <inventory-panel v-if="isAdmin && activePanel === 'inventario'" />
       <div v-if="isAdmin && activePanel === 'operaciones'" class="account-panel">
-        <operations-panel :busy="busy" @submit="operate"/>
+        <operations-panel :key="operationVersion" :busy="busy" :load-options="options" @submit="operate"/>
       </div>
       <section v-if="isAdmin && definition && activePanel === 'registros'" class="account-panel">
         <h2>{{ selected === 'producto' ? 'Productos y precios' : 'Administración' }}</h2>
@@ -119,7 +119,7 @@ export default `
             </select>
             <small v-if="references[column.name] && !related[references[column.name].table]?.size">Crea primero un registro en {{ displayLabel(references[column.name].table) }}.</small>
             <select v-else-if="!references[column.name] && column.type==='BOOLEAN'" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name"><option value="">Predeterminado / vacío</option><option :value="true">Sí</option><option :value="false">No</option></select>
-            <input v-else-if="!references[column.name]" :aria-label="displayLabel(column.name)" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : 'text'" :placeholder="column.type.includes('TIMESTAMP') ? 'Fecha ISO con zona horaria' : ''">
+            <input v-else-if="!references[column.name]" :aria-label="displayLabel(column.name)" v-model="editor[column.name]" :disabled="busy" @blur="verifyReference(column)" @input="errors[column.name] = ''" :aria-invalid="Boolean(errors[column.name])" :aria-describedby="'error-'+column.name" :required="column.required && !column.default" :type="column.type==='DATE' ? 'date' : column.type.startsWith('TIMESTAMP') ? 'datetime-local' : 'text'" :step="column.type.startsWith('TIMESTAMP') ? '0.001' : undefined" >
           <small :id="'error-'+column.name" aria-live="polite">{{errors[column.name]}}</small></label>
           <button :disabled="busy">Guardar</button>
           <button v-if="editKey" type="button" :disabled="busy" @click="edit(null)">Cerrar edición</button>
