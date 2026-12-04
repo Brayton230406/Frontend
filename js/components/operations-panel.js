@@ -1,3 +1,4 @@
+import AdminDatePicker from './admin-date-picker.js';
 import { recordLabel } from '../models/admin-display.js';
 
 const definitions = {
@@ -15,6 +16,7 @@ const definitions = {
 const inputs = new Set(['text','number','datetime-local','url']);
 
 export default {
+  components:{AdminDatePicker},
   props:{busy:Boolean, loadOptions:{type:Function,required:true}},
   emits:['submit'],
   data:()=>({mode:'facturar',values:{},records:{},loading:false,error:'',revision:0}),
@@ -67,6 +69,7 @@ export default {
         if(value!==undefined && value!=='') data[name]=type==='datetime-local'?new Date(value).toISOString():value;
       }
       if(this.mode==='facturar') data.impuestos=this.values.impuestos;
+      if(this.delivery && (!data.ventana_inicio || !data.ventana_fin)){this.error='Elige la fecha y hora de inicio y fin de la entrega.';return;}
       if(data.ventana_inicio && data.ventana_fin<=data.ventana_inicio){this.error='La hora final debe ser posterior a la inicial.';return;}
       if(Boolean(data.id_repartidor)!==Boolean(data.id_vehiculo)){this.error='Selecciona el repartidor y su vehículo, o deja ambos campos vacíos.';return;}
       this.$emit('submit',{name:this.mode,data});
@@ -82,7 +85,8 @@ export default {
     <form v-if="!loading" @submit.prevent="submit">
       <div v-for="[name,label,type,required=true,max] in fields" :key="name">
         <label>{{label}}{{required ? '' : ' (opcional)'}}
-          <input v-if="isInput(type)" :type="type" v-model="values[name]" :required="required" :disabled="busy" :maxlength="max"
+          <admin-date-picker v-if="type==='datetime-local'" :field-id="'operation-'+name" v-model="values[name]" :disabled="busy" required timed />
+          <input v-else-if="isInput(type)" :type="type" v-model="values[name]" :required="required" :disabled="busy" :maxlength="max"
             :min="type==='number' ? '0.01' : undefined" :step="type==='number' ? '0.01' : undefined">
           <select v-else :aria-label="label" v-model="values[name]" :required="required" :disabled="busy" @change="name==='id_pedido' && (values.id_datos_facturacion='')">
             <option value="">{{required ? 'Seleccionar' : 'Sin selección'}}</option>
