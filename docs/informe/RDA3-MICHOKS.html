@@ -178,7 +178,7 @@
 <h2>11. Pruebas</h2>
 <table>
   <tr><th>Suite</th><th>Esperado</th><th>Real</th><th>Entorno</th><th>Evidencia</th></tr>
-  <tr><td>Backend <code>npm test</code> (node:test + PostgreSQL)</td><td>Todas pasan</td><td><strong>30/30</strong> en 7,5 s</td><td>macOS, Node 26, PostgreSQL local <code>michoks_test</code></td><td>Salida de consola; <code>server/tests/*.test.js</code></td></tr>
+  <tr><td>Backend <code>npm test</code> (node:test + PostgreSQL)</td><td>Todas pasan</td><td><strong>31/31</strong> en 7,4 s</td><td>macOS, Node 26, PostgreSQL local <code>michoks_test</code></td><td>Salida de consola; <code>server/tests/*.test.js</code></td></tr>
   <tr><td>Backend <code>npm run lint</code> (ESLint 9)</td><td>0 errores</td><td>0 errores</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
   <tr><td>Frontend <code>npm test</code> (Vitest 3 + jsdom)</td><td>Todas pasan</td><td><strong>36/36</strong> (31 reglas + 5 componentes)</td><td>Igual</td><td><code>tests/unit/*.test.js</code></td></tr>
   <tr><td>Frontend <code>npm run lint</code></td><td>0 errores</td><td>0 errores (ESLint encontró una validación sin conectar en AdjustmentForm, ya corregida)</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
@@ -186,9 +186,34 @@
   <tr><td>Integración y navegador (Playwright 1.65, escritorio + Pixel 7)</td><td>10 recorridos pasan</td><td><strong>10/10</strong>, 0 inestables, 11,5 s</td><td>Chromium headless, API y BD locales con datos de prueba</td><td><code>test-results/e2e.json</code>, capturas 01–09</td></tr>
   <tr><td>Repetibilidad de E2E</td><td>Cada corrida parte de datos con stock</td><td>Tras varias corridas sobre la misma base local, el checkout falló por stock agotado (cada corrida reserva un six pack). Se repuso anulando los pedidos de prueba por la API (liberación de reservas verificada) y volvió a dar 10/10 en 10,9 s</td><td>Base local; en CI la base es efímera y se siembra en cada corrida</td><td>Hallazgo documentado; no es una regresión</td></tr>
   <tr><td>Accesibilidad (axe-core, WCAG A/AA)</td><td>Sin fallas graves ni críticas</td><td>Sin fallas graves ni críticas (se corrigió un contraste de 1,07 en la marca del menú)</td><td>Igual</td><td>Prueba «accesibilidad WCAG A/AA…»</td></tr>
+  <tr><td>Flujo desde una base vacía (Playwright, 11 pasos en serie)</td><td>El negocio arranca sin registros y llega a una venta despachada</td><td><strong>11/11</strong> en 11,4 s, repetido tras reiniciar la base</td><td>Base local <code>michoks_flujo</code> recién creada (solo el esquema y una cuenta de administración)</td><td><code>tests/e2e/flujo-desde-cero.spec.js</code>, capturas <code>evidencias/flujo/</code></td></tr>
   <tr><td>CI (GitHub Actions)</td><td>Lint, unitarias, build y E2E con BD efímera</td><td>Flujo definido en <code>.github/workflows/pages.yml</code>; corre al abrir el PR</td><td>ubuntu-latest + servicio PostgreSQL</td><td><span class="pill warn">Se ejecuta al abrir el PR</span></td></tr>
 </table>
 
+<h3>11.1 Flujo completo desde cero: Zhumir por jabas y six packs</h3>
+<p>Se creó una base vacía (68 tablas sin datos, sin semillas). Todo se registró por la interfaz, como lo haría el equipo el primer día. La API solo se usó para comprobar los resultados. Las cuentas de prueba vienen de variables de entorno, fuera del repositorio.</p>
+<table>
+  <tr><th>Paso</th><th>Qué se hizo</th><th>Resultado comprobado</th></tr>
+  <tr><td>0</td><td>Abrir el panel con la base vacía</td><td>«Todavía no hay productos» con el orden sugerido y accesos a Configuración, Proveedor y Producto</td></tr>
+  <tr><td>1</td><td>Catálogos base: unidad Mililitro, Bodega central, PERCHA-A1, Crédito 30 días, categoría Aguardientes con política <strong>FIFO</strong>, marca Zhumir (Ecuador), presentaciones «Botella 700 ml» y «Caja surtida 12 × 700 ml»</td><td>Cada alta aparece en los selectores sin recargar; empaques <em>Six pack (6)</em> y <em>Jaba o caja de 12</em> disponibles</td></tr>
+  <tr><td>2</td><td>Proveedor «Dilcorp Distribuidora (prueba)», RUC y condición de pago; luego su contacto</td><td>Proveedor activo con contacto</td></tr>
+  <tr><td>3</td><td>Tres sabores: Coco, Pink y Maracuyá 700 ml (precio 8,90; proveedor Dilcorp)</td><td>Política FIFO heredada de la categoría; diagnóstico «No tiene unidades disponibles»</td></tr>
+  <tr><td>4</td><td>Caja surtida x12 (4 + 4 + 4) <em>armada al vender</em> a 99,00, y Caja lista para regalar con <em>stock propio</em> a 104,00</td><td>Componentes enteros guardados; la caja aparece como agotada hasta que haya botellas</td></tr>
+  <tr><td>5</td><td>Compra 1 (hace 2 días): Coco 2 jabas a 66,00; Pink 1 jaba a 66,00; Maracuyá 1 six pack a 33,00, total <strong>$231,00</strong>, con doble clic en «Registrar». Compra 2 (hoy): otro six pack de Maracuyá en un lote nuevo</td><td>Solo 2 compras (el doble clic no duplica). Kardex: <strong>24, 12 y 6 + 6 botellas</strong>, todas a <strong>$5,50 c/u</strong> (66/12 y 33/6); la unidad mínima se conserva</td></tr>
+  <tr><td>6</td><td>Inventario de Maracuyá</td><td>2 lotes; ZH-MARA-L1 (ingresó antes) marcado «Sale primero». Caja surtida disponible = <strong>3</strong> = mín(24/4, 12/4, 12/4)</td></tr>
+  <tr><td>7</td><td>Armar 1 caja lista para regalar</td><td>Caja regalo 1; Coco 20; Maracuyá 8 (las 4 salen de L1 por FIFO); caja surtida = 2</td></tr>
+  <tr><td>8</td><td>El cliente se registra, ve el catálogo (sin costos, proveedores ni componentes) y compra 1 caja surtida + 6 Coco (media jaba), retiro en Bodega central, con doble clic en «Registrar pedido»</td><td>Un solo pedido de $152,40 (99,00 + 6 × 8,90)</td></tr>
+  <tr><td>9</td><td>Reservas del pedido</td><td>Coco L1: 10 · Pink L1: 4 · <strong>Maracuyá L1: 2 y L2: 2</strong>. Al lote viejo solo le quedaban 2, así que el resto sale del nuevo (FIFO entre lotes)</td></tr>
+  <tr><td>10</td><td>Despachar</td><td>Stock final: Coco 10, Pink 4, Maracuyá 4, caja surtida 1. Kardex con 13 movimientos y saldos por lote (L1 queda en 0); cada salida valorada a $5,50</td></tr>
+</table>
+<table>
+  <tr><th>Hallazgo del flujo desde cero</th><th>Impacto</th><th>Corrección</th><th>Estado</th></tr>
+  <tr><td>La marca pedía «País de origen» como texto libre. Al escribir «Ecuador» el servidor respondía con un 422 genérico, porque la columna es <code>CHAR(2)</code> (código ISO)</td><td>El primer usuario no sabe qué corregir (prevención de errores, ayuda a reconocer)</td><td>Selector de países con su nombre que guarda el código (EC). El servidor valida la longitud de cada campo de texto y mapea <code>ck_marca_pais</code> a un error junto al campo. Prueba nueva: «Ecuador» → error por campo; «EC» → 201</td><td><span class="pill ok">Corregido y probado</span></td></tr>
+  <tr><td>El Kardex de administración no mostraba el costo; solo aparecía como texto en la observación</td><td>Incumple «compra → Kardex con costo → inventario»</td><td><code>/admin/kardex</code> devuelve <code>costo_unitario</code> y <code>costo_total</code>: las entradas usan el costo de la línea comprada y las salidas el costo del lote del que salen. Columna nueva «Costo unitario · total»</td><td><span class="pill ok">Corregido y probado</span></td></tr>
+  <tr><td>Con la base vacía, Productos decía «Sin resultados» y no orientaba</td><td>Sin un punto de partida claro</td><td>Estado vacío con el orden sugerido (Configuración → Proveedor → Producto) y enlaces directos</td><td><span class="pill ok">Corregido</span></td></tr>
+  <tr><td>Al crear un proveedor no se ve dónde se agregan los contactos</td><td>Paso oculto</td><td>Aviso «Después de guardarlo podrás agregar sus contactos con Editar»</td><td><span class="pill ok">Corregido</span></td></tr>
+  <tr><td>El armado de la caja con stock propio no registra costo en su lote (ARM-1)</td><td>La salida de esa caja aparece sin costo en el Kardex</td><td>Pendiente: costear el lote armado con la suma de sus componentes</td><td><span class="pill warn">Mejora propuesta</span></td></tr>
+</table>
 <h2>12. Rendimiento antes y después (criterio de 3000 ms)</h2>
 <p>Métrica: tiempo desde la navegación hasta que el primer producto del catálogo es visible (<code>scripts/perf-compare.mjs</code>, 6 cargas por sitio, Chromium 1366×800; primera carga sin caché y mediana de las 5 siguientes). Las <strong>dos versiones están publicadas y usan la misma API de Render</strong>, así que la comparación es directa.</p>
 <table>
@@ -251,6 +276,23 @@
   <figure><img src="../evidencias/14-produccion-inventario-lote.jpg"><figcaption>14 · Producción: Inventario por lote con política FIFO heredada.</figcaption></figure>
   <figure><img src="../evidencias/15-produccion-kardex.jpg"><figcaption>15 · Producción: Kardex con filtros, referencia y corrección.</figcaption></figure>
   <figure><img src="../evidencias/16-produccion-politica-categoria.jpg"><figcaption>16 · Producción: política de salida y caducidad por categoría.</figcaption></figure>
+</div>
+
+<h3>14.1 Flujo desde cero (base de pruebas vacía, datos ficticios)</h3>
+<div class="grid">
+  <figure><img src="../evidencias/flujo/00-panel-vacio.png"><figcaption>F00 · Base vacía: el panel orienta el orden de registro.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/01-politica-categoria.png"><figcaption>F01 · Categoría Aguardientes con salida FIFO.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/02-proveedor.png"><figcaption>F02 · Proveedor de prueba con condición de pago y contacto.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/03-sabor-sin-stock.png"><figcaption>F03 · Sabor guardado con política heredada y causa de no venta.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/04-caja-compuesta.png"><figcaption>F04 · Caja surtida x12 con 4 + 4 + 4.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/05-compra-por-jabas.png"><figcaption>F05 · Compra por jabas y six pack: «Entrarán 24 unidades a $5,50 c/u».</figcaption></figure>
+  <figure><img src="../evidencias/flujo/06-inventario-maracuya-fifo.png"><figcaption>F06 · Maracuyá en dos lotes; sale primero el más antiguo.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/07-armado-caja-regalo.png"><figcaption>F07 · Armado de 1 caja lista para regalar.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/08-catalogo-cliente.png"><figcaption>F08 · Catálogo del cliente sin costos ni componentes.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/09-pedido-cliente.png"><figcaption>F09 · Pedido del cliente: caja + 6 Coco.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/10-pedido-reservas-fifo.png"><figcaption>F10 · Lotes reservados: Maracuyá 2 de L1 y 2 de L2.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/11-pedido-despachado.png"><figcaption>F11 · Pedido despachado.</figcaption></figure>
+  <figure><img src="../evidencias/flujo/12-kardex-maracuya.png"><figcaption>F12 · Kardex de Maracuyá con costo por movimiento y saldo por lote.</figcaption></figure>
 </div>
 
 <h2 class="page">15. Guía del administrador</h2>

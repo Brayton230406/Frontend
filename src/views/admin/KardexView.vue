@@ -14,7 +14,7 @@ import { useAsync } from '../../composables/useAsync.js';
 import { useForm } from '../../composables/useForm.js';
 import { notify } from '../../composables/useFeedback.js';
 import { uuid } from '../../lib/ids.js';
-import { businessToday, formatDate, formatDateTime, formatNumber } from '../../lib/format.js';
+import { businessToday, formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format.js';
 
 const today = businessToday();
 const products = useOptions('productos');
@@ -62,7 +62,7 @@ async function correct() {
     <div class="table-wrap">
       <table class="data responsive">
         <caption class="sr-only">Movimientos de inventario</caption>
-        <thead><tr><th>Fecha y hora</th><th>Producto · lote</th><th>Movimiento</th><th class="num">Cantidad</th><th class="num">Saldo</th><th>Referencia</th><th>Responsable · motivo</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <thead><tr><th>Fecha y hora</th><th>Producto · lote</th><th>Movimiento</th><th class="num">Cantidad</th><th class="num">Costo unitario · total</th><th class="num">Saldo</th><th>Referencia</th><th>Responsable · motivo</th><th><span class="sr-only">Acciones</span></th></tr></thead>
         <tbody>
           <tr v-for="m in list.data.value" :key="m.id">
             <td data-label="Fecha y hora">{{ formatDateTime(m.fecha) }}<br><span v-if="m.fecha_efectiva && m.fecha_efectiva !== String(m.fecha).slice(0, 10)" class="muted small">Efectiva {{ formatDate(m.fecha_efectiva) }}</span><span class="muted small"> · #{{ m.id }}</span></td>
@@ -71,6 +71,7 @@ async function correct() {
               <br v-if="m.id_movimiento_corregido || m.corregido_por"><span v-if="m.id_movimiento_corregido" class="badge badge-info">Corrige #{{ m.id_movimiento_corregido }}</span>
               <span v-if="m.corregido_por" class="badge badge-warn">Corregido por #{{ m.corregido_por }}</span></td>
             <td class="num" data-label="Cantidad" :style="{ color: m.unidades < 0 ? 'var(--danger)' : 'var(--ok)', fontWeight: 800 }">{{ m.unidades > 0 ? '+' : '' }}{{ formatNumber(m.unidades) }}</td>
+            <td class="num" data-label="Costo unitario · total"><template v-if="m.costo_unitario != null">{{ formatMoney(m.costo_unitario) }}<br><span class="muted small">{{ formatMoney(m.costo_total) }}</span></template><span v-else class="muted">—</span></td>
             <td class="num" data-label="Saldo">{{ formatNumber(m.saldo) }}<br><span class="muted small">lote {{ formatNumber(m.saldo_lote) }}</span></td>
             <td data-label="Referencia" class="small">{{ m.referencia }}<br><span v-if="m.documento_tipo" class="muted">{{ m.documento_tipo }} #{{ m.documento_id }}</span></td>
             <td data-label="Responsable · motivo" class="small">{{ m.responsable || 'Sistema' }}<br><span class="muted">{{ m.motivo || '—' }}</span><br v-if="m.observacion"><span v-if="m.observacion">{{ m.observacion }}</span></td>

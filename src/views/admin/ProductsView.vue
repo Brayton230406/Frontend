@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import DataState from '../../components/DataState.vue';
 import PagerNav from '../../components/PagerNav.vue';
@@ -15,6 +16,7 @@ const router = useRouter();
 const categories = useOptions('categorias');
 const suppliers = useOptions('proveedores');
 const list = useListQuery(params => api.get('/admin/productos', params), { defaults: { q: '', estado: '', categoria: '', proveedor: '' }, pageSize: 20 });
+const filtered = computed(() => Object.values(list.filters).some(v => v !== '' && v !== null && v !== undefined));
 const estados = [['', 'Todos'], ['en_venta', 'En venta'], ['agotado', 'Publicados sin stock'], ['oculto', 'Ocultos'], ['inactivo', 'Inactivos'], ['vencidos', 'Con lotes vencidos'], ['compuestos', 'Compuestos']];
 
 async function remove(p) {
@@ -48,7 +50,17 @@ async function reactivate(p) {
     <div class="field"><label for="pp">Proveedor</label><SearchSelect id="pp" v-model="list.filters.proveedor" :options="suppliers.items.value" placeholder="Todos" @update:model-value="list.apply()" /></div>
     <button class="btn btn-ghost" type="button" @click="list.reset()">Limpiar</button>
   </form>
-  <DataState :loading="list.loading.value" :error="list.error.value" :empty="!list.data.value.length" empty-title="Ningún producto coincide." empty-text="Cambia los filtros o crea un producto nuevo." @retry="list.retry()">
+  <DataState :loading="list.loading.value" :error="list.error.value" :empty="!list.data.value.length"
+    :empty-title="filtered ? 'Ningún producto coincide.' : 'Todavía no hay productos.'"
+    :empty-text="filtered ? 'Cambia los filtros o crea un producto nuevo.' : 'Orden sugerido: 1) en Configuración crea la unidad de medida, el almacén y su ubicación; 2) registra el proveedor; 3) crea el producto (marca, presentación y categoría se pueden crear desde el mismo formulario); 4) registra la compra recibida para tener stock.'"
+    @retry="list.retry()">
+    <template #empty-action>
+      <div v-if="!filtered" class="row" style="justify-content:center">
+        <RouterLink class="btn btn-sm" to="/admin/configuracion">Ir a Configuración</RouterLink>
+        <RouterLink class="btn btn-sm" to="/admin/proveedores">Registrar proveedor</RouterLink>
+        <RouterLink class="btn btn-sm btn-primary" to="/admin/productos/nuevo">Crear el primer producto</RouterLink>
+      </div>
+    </template>
     <div class="table-wrap">
       <table class="data responsive">
         <caption class="sr-only">Productos</caption>

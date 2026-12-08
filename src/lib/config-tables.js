@@ -1,3 +1,5 @@
+import { countries } from './countries.js';
+
 // Catálogos secundarios administrables desde Configuración. "ext" = tablas parametrizables del RDA 3 (michoks_ext),
 // "generic" = tablas del modelo de 68 tablas expuestas por /admin/:table con validación del servidor.
 export const configTables = {
@@ -28,7 +30,7 @@ export const configTables = {
     columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'unidades', label: 'Unidades', type: 'number', required: true }, { name: 'activo', label: 'Activo', type: 'bool' }],
   },
   categoria: { title: 'Categorías', source: 'generic', key: 'id_categoria', option: 'categorias', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'descripcion', label: 'Descripción' }] },
-  marca: { title: 'Marcas', source: 'generic', key: 'id_marca', option: 'marcas', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'pais_origen', label: 'País de origen' }] },
+  marca: { title: 'Marcas', source: 'generic', key: 'id_marca', option: 'marcas', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'pais_origen', label: 'País de origen', choices: [['', 'Sin especificar'], ...countries] }] },
   presentacion: {
     title: 'Presentaciones', source: 'generic', key: 'id_presentacion', option: 'presentaciones',
     columns: [

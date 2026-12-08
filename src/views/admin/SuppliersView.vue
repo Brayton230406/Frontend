@@ -95,6 +95,7 @@ async function remove(row) {
         </FormField>
         <label class="check" style="align-self:end"><input v-model="form.values.activo" type="checkbox"> Proveedor activo</label>
       </div>
+      <p v-if="!editing.id_proveedor" class="muted small" style="margin:0">Después de guardarlo podrás agregar sus contactos con «Editar».</p>
       <div class="row" style="justify-content:flex-end"><button class="btn" type="button" @click="editing = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="form.submitting.value">Guardar proveedor</button></div>
     </form>
     <section v-if="editing?.id_proveedor" class="stack" style="border-top:1.5px solid var(--edge);padding-top:12px">

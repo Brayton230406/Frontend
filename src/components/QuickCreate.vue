@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import ModalDialog from './ModalDialog.vue';
 import FormField from './FormField.vue';
 import { api } from '../services/api.js';
+import { countries } from '../lib/countries.js';
 import { useForm } from '../composables/useForm.js';
 import { useOptions, invalidateOptions } from '../composables/useOptions.js';
 import { notify } from '../composables/useFeedback.js';
@@ -12,7 +13,7 @@ import { notify } from '../composables/useFeedback.js';
 const props = defineProps({ table: { type: String, required: true }, label: { type: String, required: true }, optionName: { type: String, required: true } });
 const emit = defineEmits(['created']);
 const specs = {
-  marca: { key: 'id_marca', fields: [{ name: 'nombre', label: 'Nombre de la marca', required: true }, { name: 'pais_origen', label: 'País de origen' }] },
+  marca: { key: 'id_marca', fields: [{ name: 'nombre', label: 'Nombre de la marca', required: true }, { name: 'pais_origen', label: 'País de origen', choices: countries }] },
   categoria: { key: 'id_categoria', fields: [{ name: 'nombre', label: 'Nombre de la categoría', required: true }, { name: 'descripcion', label: 'Descripción' }] },
   presentacion: { key: 'id_presentacion', fields: [
     { name: 'nombre', label: 'Nombre (ej. Botella 750 ml)', required: true },
@@ -52,6 +53,10 @@ async function save() {
         <select v-if="f.options" v-bind="attrs" v-model="form.values[f.name]" class="select">
           <option value="">Selecciona…</option>
           <option v-for="o in lists[f.options].items.value" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+        <select v-else-if="f.choices" v-bind="attrs" v-model="form.values[f.name]" class="select">
+          <option value="">Sin especificar</option>
+          <option v-for="[v, l] in f.choices" :key="v" :value="v">{{ l }}</option>
         </select>
         <input v-else v-bind="attrs" v-model="form.values[f.name]" class="input" :type="f.type || 'text'" :min="f.type === 'number' ? 0 : undefined" step="any">
       </FormField>
