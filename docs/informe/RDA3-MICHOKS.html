@@ -63,7 +63,7 @@
   <div><b>API REST Express 5</b>Capas rutas → controladores → repositorios. JWT (jose) con sesión revocable, roles y propiedad, helmet, CORS con lista exacta, límite de tasa, validación espejo del frontend, errores por campo y <code>requestId</code>.</div>
   <div><b>PostgreSQL</b>Esquema <code>michoks</code> (68 tablas originales) y extensión <code>michoks_ext</code> (políticas, empaques, motivos, lotes, documentos, transiciones, auditoría, idempotencia). Funciones <code>disponible</code>, <code>politica_salida</code>, <code>visible_en_tienda</code>, <code>requiere_caducidad</code>.</div>
 </div>
-<p>El frontend y la API se despliegan por separado en Render. La API lee <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>CORS_ORIGIN</code> y <code>INITIAL_ADMIN_PASSWORD</code> de variables de entorno. El frontend recibe <code>VITE_API_URL</code> y <code>VITE_BASE</code> al compilar. Ninguna clave vive en el repositorio. La migración RDA 3 es aditiva e idempotente (<code>CREATE … IF NOT EXISTS</code>, <code>ON CONFLICT DO NOTHING</code>) y corre en una sola transacción con bloqueo consultivo al arrancar el servicio.</p>
+<p>El frontend y la API se despliegan por separado en Render (verificado el 08/12/2026). La API lee <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>CORS_ORIGIN</code> y <code>INITIAL_ADMIN_PASSWORD</code> de variables de entorno. El frontend recibe <code>VITE_API_URL</code> y <code>VITE_BASE</code> al compilar. Ninguna clave vive en el repositorio. La migración RDA 3 es aditiva e idempotente (<code>CREATE … IF NOT EXISTS</code>, <code>ON CONFLICT DO NOTHING</code>) y corre en una sola transacción con bloqueo consultivo al arrancar el servicio.</p>
 
 <h2>3. Matriz de auditoría de flujos por módulo</h2>
 <table class="matrix">
@@ -189,22 +189,25 @@
 </table>
 
 <h2>12. Rendimiento antes y después (criterio de 3000 ms)</h2>
-<p>Métrica: tiempo desde la navegación hasta que el primer producto del catálogo es visible (<code>scripts/perf-compare.mjs</code>, 5 cargas por sitio, Chromium 1366×800; la primera carga sin caché y la mediana de las 4 siguientes).</p>
+<p>Métrica: tiempo desde la navegación hasta que el primer producto del catálogo es visible (<code>scripts/perf-compare.mjs</code>, 6 cargas por sitio, Chromium 1366×800; primera carga sin caché y mediana de las 5 siguientes). Las <strong>dos versiones están publicadas y usan la misma API de Render</strong>, así que la comparación es directa.</p>
 <table>
-  <tr><th>Versión</th><th>Entorno</th><th>Primera carga</th><th>Mediana en caliente</th><th>Solicitudes</th><th>¿Cumple 3000 ms?</th></tr>
-  <tr><td>Antes: sitio publicado (GitHub Pages, JS sin empaquetar)</td><td>Internet → API de Render ya activa</td><td>1851 ms</td><td>647 ms</td><td>31–38</td><td><span class="pill ok">Sí</span></td></tr>
-  <tr><td>Después: SPA Vue compilada (<code>vite preview</code>)</td><td>Local → API local</td><td>126 ms</td><td>92 ms</td><td>21–25</td><td><span class="pill ok">Sí</span></td></tr>
+  <tr><th>Versión</th><th>URL</th><th>Primera carga</th><th>Mediana en caliente</th><th>Solicitudes</th><th>Transferido</th><th>¿Cumple 3000 ms?</th></tr>
+  <tr><td>Antes: JS sin empaquetar (GitHub Pages)</td><td>brayton230406.github.io/Frontend/</td><td>1749 ms</td><td>1013 ms</td><td>35–41</td><td>2,4–4,8 MB</td><td><span class="pill ok">Sí</span></td></tr>
+  <tr><td>Después: SPA Vue con Vite (Render)</td><td>michoks-frontend.onrender.com</td><td>989 ms</td><td>425 ms</td><td>21–34</td><td>0,23–0,6 MB</td><td><span class="pill ok">Sí</span></td></tr>
 </table>
-<p class="note">Las dos mediciones no tienen la misma red: la versión nueva todavía no puede llamar a la API de producción (ver sección 13). La comparación válida es la cantidad de solicitudes (−35 %) y el empaquetado por fragmentos. El riesgo real para el criterio de 3000 ms es el <strong>arranque en frío</strong> del plan gratuito de Render: la primera llamada a <code>/salud</code> tardó <strong>22,3 s</strong> después de un periodo inactivo. Mitigación: el catálogo muestra el estado de carga con reintento y el tiempo límite de <code>api.js</code>. Para cumplir el criterio siempre, hace falta un plan sin suspensión o un ping programado, que es una decisión de costo del equipo.</p>
+<p>Mejora: −43 % en la primera carga, −58 % en la mediana y unas 10 veces menos bytes, gracias a los fragmentos por vista, las imágenes perezosas con tamaño fijo y no descargar el código del panel en la tienda. Como referencia, la misma compilación servida en local tarda 126 ms (primera carga) y 92 ms (mediana).</p>
+<p class="note">El riesgo real para el criterio de 3000 ms es el <strong>arranque en frío</strong> del plan gratuito de Render: la primera llamada a <code>/salud</code> tardó <strong>22,3 s</strong> después de un periodo inactivo. Mitigación actual: el catálogo muestra el estado de carga con reintento y el tiempo límite de <code>api.js</code>. Para cumplir el criterio siempre, hace falta un plan sin suspensión o un ping programado, que es una decisión de costo del equipo.</p>
 
 <h2>13. Despliegue y verificación</h2>
 <table>
   <tr><th>Elemento</th><th>Estado</th><th>Detalle verificado</th></tr>
-  <tr><td>Frontend en Render (<code>michoks-frontend</code>)</td><td><span class="pill ok">Verificado</span></td><td><code>npm ci &amp;&amp; npm run build</code>, publica <code>dist</code>; <code>/</code> responde 200 y carga <code>/assets/index-*.js</code>; despliegue automático desde <code>rda3-vue-spa</code></td></tr>
-  <tr><td>Rutas profundas (<code>/admin/kardex</code>)</td><td><span class="pill warn">Mejorable</span></td><td>Sirven la SPA mediante <code>404.html</code> pero con código 404. Hay que añadir en el panel de Render la regla <em>Rewrite</em> <code>/*</code> → <code>/index.html</code> (la herramienta usada no permite configurarla)</td></tr>
-  <tr><td>API RDA 3 en producción</td><td><span class="pill warn">Depende de acceso</span></td><td>Render despliega <code>main</code> del Backend. La rama RDA 3 está 7 commits por delante y 0 por detrás, así que el merge es directo. Falta aprobar ese merge</td></tr>
-  <tr><td>CORS para el nuevo origen</td><td><span class="pill warn">Depende de acceso</span></td><td>El <code>cors.js</code> actual de <code>main</code> acepta un solo origen. Un intento de agregar el nuevo origen falló en el arranque (Render mantuvo la versión anterior, sin caída) y la variable se restauró. Después del merge: <code>CORS_ORIGIN=https://brayton230406.github.io,https://michoks-frontend.onrender.com</code></td></tr>
-  <tr><td>Verificación desde la URL publicada</td><td><span class="pill warn">Depende de acceso</span></td><td>Solo lectura: salud 200, ruta admin sin token 401, CORS correcto para GitHub Pages. No se crearon pedidos, ajustes ni facturas en producción</td></tr>
+  <tr><td>Frontend en Render (<code>michoks-frontend</code>)</td><td><span class="pill ok">Verificado</span></td><td><code>npm ci &amp;&amp; npm run build</code>, publica <code>dist</code>; commit <code>5a43209</code> en vivo</td></tr>
+  <tr><td>API RDA 3 en producción</td><td><span class="pill ok">Verificado</span></td><td>Merge fast-forward de <code>rda3-inventario-kardex</code> a <code>main</code> (<code>eee4e6a..ca641f5</code>), aprobado por el equipo. El deploy <code>ca641f5</code> quedó en vivo el 08/12/2026 a las 04:50 UTC; el log de arranque muestra la migración aplicada («Esquema disponible y estados iniciales preparados»)</td></tr>
+  <tr><td>CORS para el nuevo origen</td><td><span class="pill ok">Verificado</span></td><td><code>CORS_ORIGIN</code> con GitHub Pages y Render; un origen ajeno no recibe la cabecera. Un intento anterior, con el <code>cors.js</code> de un solo origen, falló al arrancar sin caída: Render mantuvo la versión previa</td></tr>
+  <tr><td>Verificación desde la URL publicada (<code>scripts/verify-published.mjs</code>, solo lectura)</td><td><span class="pill ok">13/15</span></td><td>OK: salud 200 (233 ms); CORS propio y rechazo de origen ajeno; 0 campos sensibles en 50 productos públicos; <code>/admin/resumen</code>, <code>/admin/kardex</code>, <code>/admin/opciones/productos</code> y <code>/pedidos</code> sin token → 401; token falsificado → 401; catálogo con 12 productos en 1509 ms; tarjeta sin costo ni proveedor; ficha de producto por SPA; <code>/admin/kardex</code> sin sesión → <code>/ingresar?volver=/admin/kardex</code>. Las 2 fallas son la misma causa (fila siguiente). No se crearon pedidos, ajustes ni facturas</td></tr>
+  <tr><td>Rutas profundas (<code>/admin/kardex</code>)</td><td><span class="pill warn">Acción manual</span></td><td>La SPA carga mediante <code>404.html</code>, pero con código HTTP 404 (y un aviso en la consola). Falta la regla <em>Redirects/Rewrites</em> de Render <code>/*</code> → <code>/index.html</code> (Rewrite), que se configura en el panel</td></tr>
+  <tr><td>Panel administrativo en producción</td><td><span class="pill warn">Depende de acceso</span></td><td>Requiere que un administrador inicie sesión manualmente; se recorre solo en lectura (sin crear registros)</td></tr>
+  <tr><td>Despliegue automático</td><td><span class="pill warn">Atención</span></td><td>Render no recibió los pushes de GitHub en ninguno de los dos servicios: todos los deploys se dispararon manualmente. Conviene reconectar el repositorio (app de GitHub de Render) o usar un <em>deploy hook</em></td></tr>
   <tr><td>Base de datos de Render</td><td><span class="pill warn">Atención</span></td><td>Plan gratuito con expiración el <strong>16/12/2026</strong>; sin acceso externo (lista de IP vacía)</td></tr>
 </table>
 
@@ -218,6 +221,8 @@
   <figure><img src="../evidencias/06-kardex-filtrado.png"><figcaption>06 · Kardex filtrado con documento, motivo y saldo.</figcaption></figure>
   <figure><img src="../evidencias/07-pedido-cliente.png"><figcaption>07 · Pedido del cliente con estado y reserva.</figcaption></figure>
   <div class="grid"><figure class="phone"><img src="../evidencias/08-movil-catalogo.png" style="width:100%"><figcaption>08 · Catálogo en móvil.</figcaption></figure><figure class="phone"><img src="../evidencias/09-movil-menu-admin.png" style="width:100%"><figcaption>09 · Menú del panel en móvil.</figcaption></figure></div>
+  <figure><img src="../evidencias/10-publicado-catalogo.png"><figcaption>10 · URL publicada (michoks-frontend.onrender.com): catálogo servido por la API de Render en 1509 ms.</figcaption></figure>
+  <figure><img src="../evidencias/11-publicado-guarda-admin.png"><figcaption>11 · URL publicada: /admin/kardex sin sesión redirige a Ingresar conservando el destino.</figcaption></figure>
 </div>
 
 <h2 class="page">15. Guía del administrador</h2>
@@ -254,7 +259,7 @@
   <li><strong>Tarea 3 (45 s).</strong> Encontrar el movimiento en el Kardex con filtros y corregirlo con un movimiento compensatorio.</li>
   <li><strong>Compuestos y cliente (1 min).</strong> Caja Zhumir x12: la disponibilidad la limita el sabor escaso. Vista del cliente: una sola unidad, sin componentes ni costos (también en la respuesta de la API).</li>
   <li><strong>Pedido (45 s).</strong> Checkout idempotente → reserva por lote; despachar → salida; anular → liberación; anular factura → nota de crédito.</li>
-  <li><strong>Cierre (30 s).</strong> Pruebas: 30 backend, 36 Vitest, 10 Playwright y axe. Pendientes honestos: evaluación con usuarios, merge a producción y arranque en frío.</li>
+  <li><strong>Cierre (30 s).</strong> Pruebas: 30 backend, 36 Vitest, 10 Playwright y axe. Despliegue verificado desde la URL publicada. Pendientes honestos: evaluación con usuarios, regla de reescritura y arranque en frío.</li>
 </ol>
 <p><strong>Preguntas probables:</strong> ¿por qué no editar el Kardex? (trazabilidad: solo movimientos compensatorios) · ¿qué pasa si dos administradores despachan a la vez? (bloqueo <code>FOR UPDATE</code> y transición validada: el segundo recibe 409) · ¿cómo se evita el doble pedido? (<code>Idempotency-Key</code> guardada con el resultado).</p>
 
@@ -272,7 +277,8 @@
   <tr><td>15</td><td>Seguridad: JWT, roles, propiedad, CORS, validación, variables de entorno, OWASP y registro sin datos sensibles</td><td>§10 con 5 riesgos OWASP y su evidencia</td><td><span class="pill ok">Verificado</span></td></tr>
   <tr><td>15</td><td>Vitest, ESLint, build, integración y navegador; rendimiento antes/después</td><td>§11, §12</td><td><span class="pill ok">Verificado</span></td></tr>
   <tr><td>16</td><td>Frontend desplegado en Render, Vercel o Netlify</td><td>https://michoks-frontend.onrender.com responde 200</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>16</td><td>API RDA 3 en Render y verificación completa desde la URL publicada</td><td>§13: falta aprobar el merge a <code>main</code> del Backend y ampliar <code>CORS_ORIGIN</code></td><td><span class="pill warn">Depende de acceso</span></td></tr>
+  <tr><td>16</td><td>API RDA 3 en Render y verificación desde la URL publicada</td><td>§13: deploy <code>ca641f5</code> en vivo, 13/15 verificaciones de solo lectura (las 2 fallas son la regla de reescritura); captura 10–11</td><td><span class="pill ok">Verificado</span> · <span class="pill warn">Rewrite manual</span></td></tr>
+  <tr><td>16</td><td>Recorrido del panel administrativo en producción</td><td>Requiere el inicio de sesión manual de un administrador</td><td><span class="pill warn">Depende de acceso</span></td></tr>
   <tr><td>16</td><td>Commits progresivos y enlaces de rama/PR</td><td>Frontend: 7 commits en <code>rda3-vue-spa</code>; Backend: 7 commits en <code>rda3-inventario-kardex</code></td><td><span class="pill ok">Ramas</span> · <span class="pill warn">PR por abrir</span></td></tr>
   <tr><td>16</td><td>Google Maps para la dirección de entrega</td><td>La dirección manual se mantiene y funciona; el mapa no se integró</td><td><span class="pill opt">Opcional · pendiente</span></td></tr>
   <tr><td>16</td><td>Revisión del proyecto de otro grupo</td><td>No se recibió el enlace</td><td><span class="pill opt">Pendiente del enlace</span></td></tr>
