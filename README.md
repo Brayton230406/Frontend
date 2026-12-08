@@ -33,3 +33,11 @@ Variables: `VITE_API_URL` (API pública), `VITE_BASE` (`/` en Render/Netlify, `/
 ## Publicación
 
 GitHub Actions ejecuta lint, Vitest, build y Playwright contra un backend efímero con datos ficticios; en `main` publica en GitHub Pages. Para Render (sitio estático): build `npm ci && npm run build`, carpeta `dist`, regla de reescritura `/* → /index.html`, variable `VITE_API_URL`.
+
+Sitio estático en Render: https://michoks-frontend.onrender.com (despliegue automático desde `rda3-vue-spa`).
+
+## Entrega RDA 3
+
+- Informe en PDF: [`docs/RDA3-MICHOKS.pdf`](docs/RDA3-MICHOKS.pdf). Su fuente es [`docs/informe/RDA3-MICHOKS.html`](docs/informe/RDA3-MICHOKS.html) y se regenera con `node scripts/build-report.mjs`. Incluye la matriz de auditoría, visibilidad, HCI, OWASP, pruebas, rendimiento, guía del administrador, guion de defensa y matriz de las clases 12–16.
+- Capturas reales: `docs/evidencias/`.
+- Rendimiento antes/después: `node scripts/perf-compare.mjs <url-antes> <url-despues> 5` (solo lectura; escribe en `test-results/perf-compare.json`). `npm run preview` usa el mismo proxy `/api` que `npm run dev`.

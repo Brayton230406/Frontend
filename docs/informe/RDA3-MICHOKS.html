@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>MICHOKS · Informe RDA 3</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  :root { --ink:#1d1a16; --muted:#5d554b; --brand:#7a1f2b; --accent:#c9a227; --line:#d9d1c4; --ok:#1f6b3a; --warn:#8a5a00; --bad:#9b1c1c; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.45 "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 24pt; color: var(--brand); margin: 0 0 4mm; }
+  h2 { font-size: 15pt; color: var(--brand); border-bottom: 2px solid var(--accent); padding-bottom: 1.5mm; margin: 9mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 5mm 0 2mm; break-after: avoid; }
+  p, li { margin: 0 0 2mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.6pt; }
+  th, td { border: 1px solid var(--line); padding: 1.4mm 1.8mm; vertical-align: top; text-align: left; }
+  th { background: #f3eee6; }
+  tr { break-inside: avoid; }
+  code { font: 8.2pt Menlo, Consolas, monospace; background: #f5f2ec; padding: 0 0.6mm; border-radius: 2px; overflow-wrap: anywhere; }
+  td { overflow-wrap: anywhere; hyphens: auto; }
+  table.matrix { font-size: 7.6pt; table-layout: fixed; } table.matrix code { font-size: 7pt; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .tag { color: var(--muted); font-size: 12pt; }
+  .pill { display: inline-block; padding: 0 2mm; border-radius: 3mm; font-size: 8pt; font-weight: 600; }
+  .ok { background: #e3f1e7; color: var(--ok); } .warn { background: #fbf0d9; color: var(--warn); } .bad { background: #f8e1e1; color: var(--bad); } .opt { background: #ece9f5; color: #4b3f8a; }
+  .note { border-left: 3px solid var(--accent); background: #fbf8f1; padding: 2mm 3mm; margin: 3mm 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); }
+  figure.phone img { width: 55%; display: block; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1mm; }
+  .arch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 3mm 0; }
+  .arch div { border: 1.5px solid var(--brand); border-radius: 2mm; padding: 2.5mm; font-size: 9pt; }
+  .arch b { color: var(--brand); display: block; margin-bottom: 1mm; }
+  .page { break-before: page; }
+  ol.script li { margin-bottom: 1.5mm; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <p class="tag">Desarrollo de Plataformas · RDA 3</p>
+  <h1>MICHOKS y más<br>SPA Vue 3, inventario por lotes, Kardex, pedidos y facturas</h1>
+  <p class="tag">Informe técnico, matriz de auditoría, evidencias de prueba, guía del administrador y guion de defensa.</p>
+  <table style="max-width:150mm;margin-top:8mm">
+    <tr><th>Frontend (rama)</th><td><code>Brayton230406/Frontend</code> · <code>rda3-vue-spa</code></td></tr>
+    <tr><th>Backend (rama)</th><td><code>Brayton230406/Backend</code> · <code>rda3-inventario-kardex</code></td></tr>
+    <tr><th>Pull requests</th><td>github.com/Brayton230406/Frontend/pull/new/rda3-vue-spa<br>github.com/Brayton230406/Backend/pull/new/rda3-inventario-kardex</td></tr>
+    <tr><th>Frontend publicado</th><td>https://michoks-frontend.onrender.com (Render, sitio estático)</td></tr>
+    <tr><th>API publicada</th><td>https://michoks-web.onrender.com/api/v1 (Render, servicio web)</td></tr>
+    <tr><th>Fecha</th><td>7 de diciembre de 2026 (zona America/Guayaquil)</td></tr>
+  </table>
+  <p class="note">Leyenda de estado usada en todo el informe: <span class="pill ok">Verificado</span> con prueba automatizada y evidencia; <span class="pill warn">Depende de acceso</span> listo en código pero falta una acción con permisos sobre producción; <span class="pill opt">Opcional / pendiente</span> fuera del alcance obligatorio o requiere personas reales.</p>
+</section>
+
+<h2 class="page">1. Descripción del sistema</h2>
+<p>MICHOKS es una licorería con tienda en línea y panel administrativo. El cliente mayor de edad navega el catálogo, arma el carrito y registra pedidos para retiro o entrega. El administrador mantiene productos, proveedores, compras, inventario por lote, Kardex, pedidos, facturas y los catálogos de configuración. RDA 3 convierte la tienda en una SPA con Vue 3 y mueve todas las reglas de inventario al servidor: lotes con caducidad, salida FEFO o FIFO por producto, productos compuestos, movimientos trazables y transiciones de estado validadas en transacciones.</p>
+<p>El ejemplo del docente quedó modelado de forma literal: el proveedor vende por <em>six pack</em>, jaba de 12 o caja de 24 (tabla <code>michoks_ext.empaque</code>). La compra se registra en paquetes, pero el inventario y el Kardex guardan siempre la <strong>unidad mínima</strong> (la botella). Por eso nunca se pierde media jaba: una jaba de 12 entra como 12 botellas con costo unitario = costo del paquete / 12, y luego se pueden vender 6 (media jaba) sin desarmar nada a mano. Cada producto hereda su política de salida de su categoría (cervezas FEFO, whisky FIFO) y se puede sobrescribir por producto. El flujo es orden de compra → recepción → lote con fecha de ingreso y caducidad → Kardex con costo → inventario disponible.</p>
+
+<h2>2. Arquitectura</h2>
+<div class="arch">
+  <div><b>SPA Vue 3 (Vite)</b>vue-router 4 con rutas perezosas y guardas por sesión y rol; composables (<code>useSession</code>, <code>useForm</code>, <code>useListQuery</code>, <code>useOptions</code>, <code>useAsync</code>, <code>useCart</code>); servicio <code>api.js</code> con tiempo límite, <code>Idempotency-Key</code> y manejo de 401.</div>
+  <div><b>API REST Express 5</b>Capas rutas → controladores → repositorios. JWT (jose) con sesión revocable, roles y propiedad, helmet, CORS con lista exacta, límite de tasa, validación espejo del frontend, errores por campo y <code>requestId</code>.</div>
+  <div><b>PostgreSQL</b>Esquema <code>michoks</code> (68 tablas originales) y extensión <code>michoks_ext</code> (políticas, empaques, motivos, lotes, documentos, transiciones, auditoría, idempotencia). Funciones <code>disponible</code>, <code>politica_salida</code>, <code>visible_en_tienda</code>, <code>requiere_caducidad</code>.</div>
+</div>
+<p>El frontend y la API se despliegan por separado en Render. La API lee <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>CORS_ORIGIN</code> y <code>INITIAL_ADMIN_PASSWORD</code> de variables de entorno. El frontend recibe <code>VITE_API_URL</code> y <code>VITE_BASE</code> al compilar. Ninguna clave vive en el repositorio. La migración RDA 3 es aditiva e idempotente (<code>CREATE … IF NOT EXISTS</code>, <code>ON CONFLICT DO NOTHING</code>) y corre en una sola transacción con bloqueo consultivo al arrancar el servicio.</p>
+
+<h2>3. Matriz de auditoría de flujos por módulo</h2>
+<table class="matrix">
+  <tr><th style="width:9%">Módulo / tabla</th><th style="width:13%">Acción del administrador</th><th style="width:20%">Campos y reglas</th><th style="width:12%">Relaciones</th><th style="width:13%">Proceso que lo consume</th><th style="width:12%">Dónde se refleja</th><th style="width:9%">Quién lo ve</th><th style="width:12%">Prueba</th></tr>
+  <tr><td>Productos<br><code>producto</code>, <code>producto_config</code></td><td>Crear, editar, ocultar, desactivar o reactivar</td><td>SKU único en mayúsculas; nombre 3–150; precio &gt; 0 si se publica; presentación obligatoria; tipo simple o compuesto (CHECK); política FEFO/FIFO heredada o propia</td><td>marca, presentación, categorías (N:M), proveedores con costo (N:M), componentes</td><td>Catálogo, carrito, checkout, recepción, ajustes</td><td>Tienda (si es visible), panel Productos con diagnóstico</td><td>Cliente: nombre, precio, imagen, stock. Admin: todo</td><td>rda3 «CRUD de productos…», E2E Tarea 1, Vitest «validación de producto»</td></tr>
+  <tr><td>Presentación y catálogos<br><code>presentacion</code>, <code>marca</code>, <code>categoria</code>, <code>unidad_medida</code></td><td>Alta rápida desde el formulario (QuickCreate) o en Configuración</td><td>Nombre único; presentación = nombre + unidad + contenido + empaque únicos</td><td>Producto</td><td>Selectores del formulario de producto</td><td>Selector recargado sin refrescar la página</td><td>Admin; el cliente ve el nombre de la presentación</td><td>rda3 «selectores: nuevas categorías, presentaciones y proveedores quedan disponibles»</td></tr>
+  <tr><td>Proveedores<br><code>proveedor</code>, <code>producto_proveedor</code></td><td>Crear, editar, desactivar; eliminar solo sin historial</td><td>Identificación fiscal única; costo ≥ 0 por producto; sin duplicados por producto</td><td>Producto, compra, lote</td><td>Compras, costo de recepción, origen del lote</td><td>Panel Proveedores y ficha de producto. Un proveedor inactivo se conserva rotulado «(inactivo)» en registros históricos</td><td>Solo admin (nunca la API pública)</td><td>E2E «API pública… sin costos, proveedores», Vitest «selectores con históricos»</td></tr>
+  <tr><td>Compras<br><code>compra</code>, <code>detalle_compra</code></td><td>Registrar compra recibida u orden confirmada y recibir después (parcial o total)</td><td>Paquetes enteros × unidades del empaque = unidades mínimas; costo por paquete convertido a costo unitario; solo se desglosa sobre el producto que se vende por unidad; idempotencia por <code>solicitud</code> UUID</td><td>Proveedor, producto, lote</td><td>Recepción → lote → Kardex ENTRADA con costo</td><td>Panel Compras (nombres de negocio, no IDs), Inventario, Kardex</td><td>Admin</td><td>rda3 «compras con nombres de negocio…», «recepción: un producto con caducidad exige lote…»</td></tr>
+  <tr><td>Lotes<br><code>lote</code>, <code>lote_detalle</code></td><td>Se crean al recibir; se consultan por producto</td><td>Código único por producto; caducidad obligatoria si la categoría o el producto la exigen; no se aceptan lotes ya vencidos; fecha de ingreso</td><td>Producto, proveedor, inventario</td><td>Selección FEFO/FIFO al reservar y despachar</td><td>Inventario (orden de salida y estado: vigente, por vencer, vencido)</td><td>Admin</td><td>rda3 FEFO Coca-Cola y FIFO whisky, E2E «FEFO visible»</td></tr>
+  <tr><td>Ajustes<br><code>documento_inventario</code>, <code>motivo_ajuste</code></td><td>Baja por caducidad, rotura, devolución, muestra; sobrante; conteo</td><td>Motivo activo; cantidad ≤ disponible del lote; Caducidad solo sobre lote vencido; fecha no futura; observación</td><td>Lote, motivo, usuario</td><td>Kardex SALIDA/ENTRADA, disponibilidad, diagnóstico</td><td>Inventario y Kardex con documento y motivo</td><td>Admin</td><td>rda3 «baja por caducidad… en una transacción», E2E Tarea 2 (doble clic → un movimiento)</td></tr>
+  <tr><td>Kardex<br><code>movimiento_inventario</code>, <code>movimiento_detalle</code></td><td>Consultar con filtros; corregir con movimiento compensatorio</td><td>Inmutable: no hay edición ni borrado; la corrección crea un movimiento enlazado y exige motivo</td><td>Producto, lote, documento, pedido, usuario</td><td>Saldo por producto y lote, auditoría</td><td>Panel Kardex (fecha, tipo, producto, lote, motivo, documento, usuario, saldo)</td><td>Admin</td><td>rda3 «corrección compensatoria…», E2E Tarea 3</td></tr>
+  <tr><td>Compuestos<br><code>producto_componente</code></td><td>Definir componentes y modo; armar unidades</td><td>Cantidad entera &gt; 0; un producto no puede ser su propio componente; modo <code>stock_propio</code> o <code>armar_al_vender</code></td><td>Producto ↔ producto</td><td>Disponibilidad = mínimo de componentes / cantidad; armado descuenta componentes en FEFO/FIFO</td><td>Inventario (armado), tienda como una sola unidad</td><td>Cliente: solo la caja; admin: los componentes</td><td>rda3 «compuestos: caja Zhumir x12…», Vitest «caja surtida Zhumir»</td></tr>
+  <tr><td>Pedidos<br><code>pedido</code>, <code>detalle_pedido</code>, <code>reserva</code></td><td>Registrar pago, despachar, confirmar entrega, anular con motivo</td><td>Transiciones de <code>transicion_estado</code>; el cliente solo anula sus pedidos pendientes; <code>Idempotency-Key</code> en checkout y transiciones</td><td>Cliente, dirección, lotes reservados, factura</td><td>Reserva al crear, salida al despachar, liberación al anular</td><td>Panel Pedidos (acciones permitidas), cuenta del cliente</td><td>Cliente: solo los suyos; admin: todos</td><td>rda3 «pedido: transiciones válidas…», «cancelación y falta de stock…», E2E checkout idempotente</td></tr>
+  <tr><td>Facturas<br><code>factura</code>, <code>nota_credito</code></td><td>Emitir desde un pedido, anular con motivo, refacturar</td><td>Número único; una sola anulación; la anulación genera nota de crédito</td><td>Pedido, datos de facturación</td><td>Contabilidad y cuenta del cliente</td><td>Panel Facturas y detalle del pedido</td><td>Cliente: las suyas; admin: todas</td><td>rda3 «factura: anulación con nota de crédito, sin repetir, y refacturación»</td></tr>
+  <tr><td>Configuración<br><code>politica_inventario</code>, <code>categoria_config</code>, <code>empaque</code>, <code>motivo_ajuste</code></td><td>Parametrizar políticas por categoría, empaques, motivos de ajuste</td><td>Código de motivo <code>^[A-Z_]{3,30}$</code>; signo −1/0/1; empaque 1–10 000 unidades; desactivar en lugar de borrar</td><td>Categoría, producto, ajustes, compras</td><td>Formularios de ajuste, compras y producto</td><td>Configuración; los selectores se invalidan y recargan al guardar</td><td>Admin</td><td>Vitest «payload de motivo de ajuste», rda3 «selectores…»</td></tr>
+  <tr><td>Sesiones y credenciales<br><code>sesion</code>, <code>usuario</code></td><td>Revocar sesión (no editar)</td><td>Solo operación trazable <code>POST /admin/sesiones/:id/revocacion</code>; contraseñas con bcrypt, nunca expuestas</td><td>Usuario</td><td>Middleware de autenticación</td><td>Configuración → Sesiones</td><td>Admin</td><td>rda3 «resumen del panel y sesión revocable», unit «68 tablas sin contraseñas ni tokens…»</td></tr>
+</table>
+
+<h2>4. Visibilidad del catálogo: publicar, mostrar y comprar</h2>
+<p>Un producto puede no aparecer por varias causas. El servidor calcula el diagnóstico (<code>catalogStatus</code>) y la misma regla existe en SQL (<code>visible_en_tienda</code>). El formulario del producto muestra la lista de comprobación con la causa y la acción para corregirla, y el listado muestra la etiqueta <em>En venta</em>, <em>Agotado</em>, <em>Oculto</em> o <em>Inactivo</em>.</p>
+<table>
+  <tr><th>Condición</th><th>Bloquea</th><th>Mensaje al administrador</th><th>Cómo corregirlo</th></tr>
+  <tr><td>INACTIVO</td><td>Mostrar</td><td>El producto está desactivado.</td><td>Marcar «Producto activo».</td></tr>
+  <tr><td>NO_PUBLICADO</td><td>Mostrar</td><td>Oculto de la tienda por decisión del administrador.</td><td>Activar «Mostrar en la tienda».</td></tr>
+  <tr><td>SIN_PRECIO</td><td>Mostrar</td><td>No tiene precio de venta.</td><td>Precio mayor que cero.</td></tr>
+  <tr><td>PRESENTACION_INCOMPLETA</td><td>Mostrar</td><td>La presentación está incompleta.</td><td>Elegir presentación con unidad y contenido.</td></tr>
+  <tr><td>SIN_COMPONENTES</td><td>Mostrar</td><td>Producto compuesto sin componentes.</td><td>Agregar los productos de la caja.</td></tr>
+  <tr><td>COMPONENTE_INACTIVO</td><td>Comprar</td><td>Un componente está desactivado.</td><td>Reactivar o reemplazar el componente.</td></tr>
+  <tr><td>SIN_STOCK</td><td>Comprar</td><td>Sin unidades / todo vencido / todo reservado / no alcanzan componentes.</td><td>Compra recibida, conteo físico o armado.</td></tr>
+  <tr><td>Alertas (no bloquean)</td><td>—</td><td>Lote vencido en bodega, stock sin lote en producto con caducidad, sin categoría, sin proveedor.</td><td>Baja por Caducidad, conteo por lote, asignar categoría o proveedor.</td></tr>
+</table>
+<p><strong>Publicar</strong> = activo y marcado para la tienda. <strong>Mostrar</strong> = publicado, con precio, presentación completa y (si es compuesto) componentes. <strong>Comprar</strong> = visible y con al menos una unidad disponible no vencida ni reservada.</p>
+
+<h2>5. Formularios, selectores y relaciones</h2>
+<ul>
+  <li>Los selectores se cargan desde la API (<code>/admin/opciones/:nombre</code>) con caché. Después de crear una marca, categoría, presentación o ubicación desde el formulario (QuickCreate), la caché se invalida y el nuevo registro queda seleccionado.</li>
+  <li>Valores históricos: si un proveedor, motivo o categoría se desactiva, deja de ofrecerse para registros nuevos. En los registros que ya lo usan, se sigue mostrando como «Nombre (inactivo)» (<code>selectableOptions</code>), así que nada se pierde al editar.</li>
+  <li>Validación en tres capas: <code>lib/validation.js</code> (cliente), validadores del servidor que devuelven <code>fields</code>, y restricciones CHECK/UNIQUE/FK traducidas al campo (<code>errors.js</code>). <code>FormField</code> enlaza ayuda y error con <code>aria-describedby</code> y <code>aria-invalid</code>, y el foco va al primer campo inválido.</li>
+  <li><code>useForm</code> evita el doble envío, conserva los datos si el servidor falla y muestra el error general. Las acciones destructivas usan <code>ConfirmDialog</code>. El formulario de producto avisa si sales con cambios sin guardar (<code>onBeforeRouteLeave</code>).</li>
+  <li>El producto y su stock inicial se guardan en una sola transacción: si falla el lote, no queda un producto a medias.</li>
+</ul>
+
+<h2>6. Configuración y reglas del servidor</h2>
+<table>
+  <tr><th>Entidad</th><th>Origen</th><th>Destino</th><th>Acción</th><th>Roles</th><th>Motivo</th><th>Efecto en inventario</th></tr>
+  <tr><td>Pedido</td><td>(nuevo)</td><td>Pendiente</td><td>Checkout</td><td>cliente</td><td>—</td><td><strong>Reserva</strong> por lote según FEFO/FIFO</td></tr>
+  <tr><td>Pedido</td><td>Pendiente</td><td>Pagado</td><td>Registrar pago</td><td>administrador</td><td>No</td><td>—</td></tr>
+  <tr><td>Pedido</td><td>Pendiente / Pagado</td><td>Despachado</td><td>Despachar</td><td>administrador</td><td>No</td><td><strong>Salida</strong> de los lotes reservados + Kardex</td></tr>
+  <tr><td>Pedido</td><td>Despachado</td><td>Entregado</td><td>Confirmar entrega</td><td>administrador</td><td>No</td><td>—</td></tr>
+  <tr><td>Pedido</td><td>Pendiente</td><td>Anulado</td><td>Anular pedido</td><td>cliente, administrador</td><td>Sí</td><td><strong>Liberación</strong> de reservas</td></tr>
+  <tr><td>Pedido</td><td>Pagado</td><td>Anulado</td><td>Anular pedido</td><td>administrador</td><td>Sí</td><td>Liberación de reservas</td></tr>
+  <tr><td>Factura</td><td>Emitida</td><td>Anulada</td><td>Anular factura</td><td>administrador</td><td>Sí</td><td>Nota de crédito; el pedido puede refacturarse</td></tr>
+</table>
+<p>Cada transición corre en una transacción con <code>SELECT … FOR UPDATE</code> sobre el pedido y sus lotes, y queda registrada en <code>michoks_ext.auditoria</code> con el usuario y el motivo. Una transición que la tabla no permite devuelve 409 con las acciones permitidas. Las operaciones que crean documentos (checkout, ajustes, armado, transiciones, compras) aceptan una clave idempotente: si llega repetida, se devuelve el resultado guardado y no se crea un segundo documento.</p>
+
+<h2>7. SPA Vue 3</h2>
+<ul>
+  <li><strong>Rutas de la tienda:</strong> catálogo, producto, carrito, checkout (cliente), ingresar, registrarse, cuenta, mi pedido, sin permiso y 404. <strong>Rutas del panel</strong> bajo <code>/admin</code> (sesión + rol administrador): Inicio, Productos, Proveedores, Inventario, Compras, Kardex, Pedidos, Facturas y Configuración. Cada vista se carga de forma perezosa, en su propio fragmento.</li>
+  <li><strong>Guardas:</strong> <code>guard(to, user)</code> manda al visitante a ingresar conservando el destino, envía al cliente a «sin permiso» y evita abrir ingresar con sesión activa. El backend vuelve a autorizar cada ruta (401/403): la guarda del cliente es solo de usabilidad.</li>
+  <li><strong>Estados:</strong> <code>DataState</code> cubre cargando, vacío, error con «Reintentar» y contenido. Las tablas muestran nombres de negocio, búsqueda con espera, filtros en la URL y paginación (<code>useListQuery</code>).</li>
+  <li><strong>Identidad visual:</strong> paleta vino y dorado, tipografía de la marca, temas claro y oscuro, foco visible y tablas responsivas que se vuelven tarjetas en móvil.</li>
+</ul>
+
+<h2>8. Productos compuestos y casos de prueba</h2>
+<table>
+  <tr><th>Caso</th><th>Configuración</th><th>Resultado esperado</th><th>Resultado real</th><th>Estado</th></tr>
+  <tr><td>Caja surtida Zhumir x12</td><td>4 Coco + 4 Pink + 4 Maracuyá; modo <code>armar_al_vender</code> y variante <code>stock_propio</code> (caja lista para regalar)</td><td>La disponibilidad la limita el sabor con menos botellas; al vender o armar se descuentan 4 de cada sabor por lote. El cliente ve una sola unidad, sin componentes</td><td>Disponibilidad = mín(⌊stock/4⌋). El armado genera salidas de componentes y entrada de la caja en el Kardex. La API pública no expone componentes</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>Coca-Cola, dos lotes</td><td>Categoría con FEFO; lote A ingresó primero y vence después; lote B ingresó después y vence antes</td><td>Sale primero el lote B</td><td>La reserva y la salida toman el lote B; nunca un lote vencido</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>Whisky FIFO</td><td>Categoría con FIFO; dos lotes con distinta fecha de ingreso</td><td>Sale primero el que ingresó antes, aunque otro venza antes</td><td>Salida por fecha de ingreso, con desempate por registro más antiguo</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>Unidad mínima (media jaba)</td><td>Compra de 1 paquete de 3 unidades a 3,75 (la prueba usa el mismo mecanismo que una jaba de 12)</td><td>3 unidades en inventario y en el Kardex con costo unitario 1,25; luego se puede vender cualquier fracción del paquete</td><td>Stock +3, Kardex «Entrada por compra» con 3 unidades a 1,25 y el lote indicado; repetir la solicitud no duplica la compra</td><td><span class="pill ok">Verificado</span> (api.test)</td></tr>
+</table>
+<p>Tres modos explican el caso: <strong>prearmado</strong> (<code>stock_propio</code>: la caja se compra o se arma antes y tiene stock propio), <strong>armado desde componentes al vender</strong> (<code>armar_al_vender</code>: no tiene stock propio; se descuentan los componentes en cada venta) y <strong>vendido como una unidad</strong> (en ambos casos el cliente compra «1 caja» y nunca ve costos, proveedores ni componentes).</p>
+
+<h2>9. HCI: principios aplicados por pantalla</h2>
+<table>
+  <tr><th>Principio</th><th>Pantalla concreta</th><th>Cómo se aplica</th></tr>
+  <tr><td>Visibilidad del estado del sistema</td><td>Productos → formulario (captura 02)</td><td>La lista de comprobación indica si el producto está En venta, Agotado u Oculto y qué falta.</td></tr>
+  <tr><td>Prevención de errores</td><td>Inventario → Registrar ajuste</td><td>El motivo Caducidad solo se ofrece para lotes vencidos, la cantidad tiene como máximo lo disponible del lote y el botón se bloquea durante el envío.</td></tr>
+  <tr><td>Ayudar a reconocer, diagnosticar y recuperarse</td><td>Formulario con SKU duplicado (captura 03)</td><td>El error aparece junto al campo con texto en lenguaje de negocio, el foco va a ese campo y los datos se conservan.</td></tr>
+  <tr><td>Reconocer antes que recordar</td><td>Selectores de búsqueda (SearchSelect)</td><td>Nombres de negocio, búsqueda sin tildes y teclado; nunca se escriben IDs.</td></tr>
+  <tr><td>Consistencia y estándares</td><td>Todas las tablas del panel</td><td>El mismo patrón de filtros, paginación, estados y botones en todos los módulos.</td></tr>
+  <tr><td>Control y libertad del usuario</td><td>Kardex → Corregir (captura 06)</td><td>Se corrige sin borrar: un movimiento compensatorio enlazado y con motivo.</td></tr>
+  <tr><td>Correspondencia con el mundo real</td><td>Compras y Proveedores</td><td>Six pack, jaba y caja como el proveedor los vende; inventario en botellas.</td></tr>
+  <tr><td>Accesibilidad (WCAG 2.1 AA)</td><td>Catálogo, panel, formularios y móvil (capturas 08–09)</td><td>axe-core sin fallas graves ni críticas; diálogos nativos, foco visible, contraste revisado y menú usable en móvil.</td></tr>
+</table>
+
+<h3>Prueba de las tres tareas</h3>
+<table>
+  <tr><th>Tarea</th><th>Criterio de éxito</th><th>Resultado automatizado (Playwright, Chromium, local)</th><th>Evaluación con usuarios</th></tr>
+  <tr><td>1. Registrar un producto con presentación y proveedor real</td><td>Producto guardado, visible en el listado, sin errores</td><td>Completada en 488 ms; diagnóstico mostrado</td><td><span class="pill opt">Pendiente</span></td></tr>
+  <tr><td>2. Dar de baja un lote vencido</td><td>Un solo movimiento de salida aunque se haga doble clic; disponibilidad actualizada</td><td>Completada en 453 ms; exactamente 1 fila nueva en el Kardex</td><td><span class="pill opt">Pendiente</span></td></tr>
+  <tr><td>3. Encontrar el movimiento en el Kardex</td><td>Filtrar por producto y motivo y ubicar la fila</td><td>Completada en 228 ms</td><td><span class="pill opt">Pendiente</span></td></tr>
+</table>
+<p class="note">Los tiempos son de un robot y solo demuestran que la tarea se puede completar sin bloqueos. Las mediciones con personas (tiempo, errores, ayudas pedidas y satisfacción SUS de 1 a 5) siguen <strong>pendientes</strong> y no se inventaron. Plantilla sugerida: 5 participantes, por tarea anotar éxito/fracaso, tiempo, número de errores y comentario.</p>
+
+<h2 class="page">10. Seguridad</h2>
+<ul>
+  <li><strong>Autenticación:</strong> JWT firmado con <code>JWT_SECRET</code> (variable de entorno) y ligado a una fila de <code>sesion</code> revocable. Contraseñas con bcrypt y sal; mínimo 10 caracteres sin truncar. El token se guarda en <code>sessionStorage</code> y se borra al recibir un 401.</li>
+  <li><strong>Autorización:</strong> <code>requireAuth</code> + <code>requireRole</code> en cada ruta privada; todo <code>/admin</code> exige administrador. Propiedad: el cliente solo lee y anula sus pedidos, carrito y facturas (filtro por <code>id_cliente</code> en el servidor).</li>
+  <li><strong>CORS:</strong> lista exacta de orígenes sin comodines; un valor inválido detiene el arranque (falla cerrada). <strong>Helmet</strong> con CSP; JSON limitado a 128 kB; 300 solicitudes por minuto por IP y 30 intentos de ingreso cada 15 minutos.</li>
+  <li><strong>Registro sin datos sensibles:</strong> cada solicitud registra solo <code>id</code>, método, ruta y estado; los errores 5xx registran <code>requestId</code>, código y mensaje, nunca cuerpos, cabeceras, tokens ni contraseñas. El cliente recibe un <code>requestId</code> para soporte.</li>
+</ul>
+<table>
+  <tr><th>Riesgo OWASP Top 10</th><th>Amenaza en MICHOKS</th><th>Control</th><th>Evidencia</th></tr>
+  <tr><td>A01 Control de acceso roto</td><td>Un cliente abre el panel o llama a <code>/admin/*</code>; ve pedidos ajenos</td><td>Guardas del router + <code>requireRole</code> en el servidor + filtro por propietario</td><td>rda3 «seguridad: sin sesión 401 y cliente sin permisos administrativos 403»; E2E «rutas protegidas»; <code>curl /api/v1/admin/opciones/productos</code> sin token → <strong>401</strong> en producción</td></tr>
+  <tr><td>A02 Fallas criptográficas / exposición de datos</td><td>Costos, proveedores o hashes visibles al cliente</td><td>Lista blanca de campos en la API pública; bcrypt; metadatos sin columnas sensibles</td><td>E2E «API pública… sin costos, proveedores ni componentes»; unit «68 tablas sin contraseñas ni tokens…»</td></tr>
+  <tr><td>A03 Inyección</td><td>SQL en búsquedas y filtros</td><td>Consultas parametrizadas (<code>$1…</code>), <code>ESCAPE</code> en <code>ILIKE</code>, listas cerradas de estados y tablas</td><td>rda3 «compras con nombres de negocio…» (búsqueda con <code>%</code> y <code>_</code>), validación 422 por campo</td></tr>
+  <tr><td>A04 Diseño inseguro (lógica de negocio)</td><td>Doble clic que duplica pedidos o ajustes; transiciones saltadas</td><td>Idempotencia, transacciones con bloqueo, tabla de transiciones</td><td>E2E «checkout idempotente: doble clic registra un solo pedido»; rda3 «pedido: transiciones válidas, rechazo de inválidas…»</td></tr>
+  <tr><td>A07 Fallas de identificación y autenticación</td><td>Fuerza bruta sobre el ingreso; sesión robada</td><td>Límite de intentos, sesión revocable, expiración</td><td>rda3 «resumen del panel y sesión revocable»; durante las pruebas el limitador bloqueó ejecuciones repetidas, lo que obligó a reutilizar tokens</td></tr>
+</table>
+
+<h2>11. Pruebas</h2>
+<table>
+  <tr><th>Suite</th><th>Esperado</th><th>Real</th><th>Entorno</th><th>Evidencia</th></tr>
+  <tr><td>Backend <code>npm test</code> (node:test + PostgreSQL)</td><td>Todas pasan</td><td><strong>30/30</strong> en 7,5 s</td><td>macOS, Node 26, PostgreSQL local <code>michoks_test</code></td><td>Salida de consola; <code>server/tests/*.test.js</code></td></tr>
+  <tr><td>Backend <code>npm run lint</code> (ESLint 9)</td><td>0 errores</td><td>0 errores</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
+  <tr><td>Frontend <code>npm test</code> (Vitest 3 + jsdom)</td><td>Todas pasan</td><td><strong>36/36</strong> (31 reglas + 5 componentes)</td><td>Igual</td><td><code>tests/unit/*.test.js</code></td></tr>
+  <tr><td>Frontend <code>npm run lint</code></td><td>0 errores</td><td>0 errores (ESLint encontró una validación sin conectar en AdjustmentForm, ya corregida)</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
+  <tr><td><code>npm run build</code></td><td>Compila con fragmentos por vista</td><td>Compila en ~1 s; JS principal de 112,7 kB (43,7 kB gzip); cada vista en su propio fragmento</td><td>Local y Render</td><td>Deploy del sitio estático en Render: <em>live</em> en 15 s</td></tr>
+  <tr><td>Integración y navegador (Playwright 1.65, escritorio + Pixel 7)</td><td>10 recorridos pasan</td><td><strong>10/10</strong>, 0 inestables, 11,5 s</td><td>Chromium headless, API y BD locales con datos de prueba</td><td><code>test-results/e2e.json</code>, capturas 01–09</td></tr>
+  <tr><td>Accesibilidad (axe-core, WCAG A/AA)</td><td>Sin fallas graves ni críticas</td><td>Sin fallas graves ni críticas (se corrigió un contraste de 1,07 en la marca del menú)</td><td>Igual</td><td>Prueba «accesibilidad WCAG A/AA…»</td></tr>
+  <tr><td>CI (GitHub Actions)</td><td>Lint, unitarias, build y E2E con BD efímera</td><td>Flujo definido en <code>.github/workflows/pages.yml</code>; corre al abrir el PR</td><td>ubuntu-latest + servicio PostgreSQL</td><td><span class="pill warn">Se ejecuta al abrir el PR</span></td></tr>
+</table>
+
+<h2>12. Rendimiento antes y después (criterio de 3000 ms)</h2>
+<p>Métrica: tiempo desde la navegación hasta que el primer producto del catálogo es visible (<code>scripts/perf-compare.mjs</code>, 5 cargas por sitio, Chromium 1366×800; la primera carga sin caché y la mediana de las 4 siguientes).</p>
+<table>
+  <tr><th>Versión</th><th>Entorno</th><th>Primera carga</th><th>Mediana en caliente</th><th>Solicitudes</th><th>¿Cumple 3000 ms?</th></tr>
+  <tr><td>Antes: sitio publicado (GitHub Pages, JS sin empaquetar)</td><td>Internet → API de Render ya activa</td><td>1851 ms</td><td>647 ms</td><td>31–38</td><td><span class="pill ok">Sí</span></td></tr>
+  <tr><td>Después: SPA Vue compilada (<code>vite preview</code>)</td><td>Local → API local</td><td>126 ms</td><td>92 ms</td><td>21–25</td><td><span class="pill ok">Sí</span></td></tr>
+</table>
+<p class="note">Las dos mediciones no tienen la misma red: la versión nueva todavía no puede llamar a la API de producción (ver sección 13). La comparación válida es la cantidad de solicitudes (−35 %) y el empaquetado por fragmentos. El riesgo real para el criterio de 3000 ms es el <strong>arranque en frío</strong> del plan gratuito de Render: la primera llamada a <code>/salud</code> tardó <strong>22,3 s</strong> después de un periodo inactivo. Mitigación: el catálogo muestra el estado de carga con reintento y el tiempo límite de <code>api.js</code>. Para cumplir el criterio siempre, hace falta un plan sin suspensión o un ping programado, que es una decisión de costo del equipo.</p>
+
+<h2>13. Despliegue y verificación</h2>
+<table>
+  <tr><th>Elemento</th><th>Estado</th><th>Detalle verificado</th></tr>
+  <tr><td>Frontend en Render (<code>michoks-frontend</code>)</td><td><span class="pill ok">Verificado</span></td><td><code>npm ci &amp;&amp; npm run build</code>, publica <code>dist</code>; <code>/</code> responde 200 y carga <code>/assets/index-*.js</code>; despliegue automático desde <code>rda3-vue-spa</code></td></tr>
+  <tr><td>Rutas profundas (<code>/admin/kardex</code>)</td><td><span class="pill warn">Mejorable</span></td><td>Sirven la SPA mediante <code>404.html</code> pero con código 404. Hay que añadir en el panel de Render la regla <em>Rewrite</em> <code>/*</code> → <code>/index.html</code> (la herramienta usada no permite configurarla)</td></tr>
+  <tr><td>API RDA 3 en producción</td><td><span class="pill warn">Depende de acceso</span></td><td>Render despliega <code>main</code> del Backend. La rama RDA 3 está 7 commits por delante y 0 por detrás, así que el merge es directo. Falta aprobar ese merge</td></tr>
+  <tr><td>CORS para el nuevo origen</td><td><span class="pill warn">Depende de acceso</span></td><td>El <code>cors.js</code> actual de <code>main</code> acepta un solo origen. Un intento de agregar el nuevo origen falló en el arranque (Render mantuvo la versión anterior, sin caída) y la variable se restauró. Después del merge: <code>CORS_ORIGIN=https://brayton230406.github.io,https://michoks-frontend.onrender.com</code></td></tr>
+  <tr><td>Verificación desde la URL publicada</td><td><span class="pill warn">Depende de acceso</span></td><td>Solo lectura: salud 200, ruta admin sin token 401, CORS correcto para GitHub Pages. No se crearon pedidos, ajustes ni facturas en producción</td></tr>
+  <tr><td>Base de datos de Render</td><td><span class="pill warn">Atención</span></td><td>Plan gratuito con expiración el <strong>16/12/2026</strong>; sin acceso externo (lista de IP vacía)</td></tr>
+</table>
+
+<h2 class="page">14. Evidencias (capturas reales)</h2>
+<div class="grid">
+  <figure><img src="../evidencias/01-catalogo-cliente.png"><figcaption>01 · Catálogo del cliente: precio y disponibilidad, sin costos ni proveedores.</figcaption></figure>
+  <figure><img src="../evidencias/02-producto-guardado-diagnostico.png"><figcaption>02 · Producto guardado con diagnóstico de publicación.</figcaption></figure>
+  <figure><img src="../evidencias/03-error-por-campo.png"><figcaption>03 · Error junto al campo (SKU duplicado) con los datos conservados.</figcaption></figure>
+  <figure><img src="../evidencias/04-inventario-lotes-fefo.png"><figcaption>04 · Inventario por lote con el orden de salida FEFO.</figcaption></figure>
+  <figure><img src="../evidencias/05-ajuste-caducidad-resultado.png"><figcaption>05 · Baja por caducidad registrada.</figcaption></figure>
+  <figure><img src="../evidencias/06-kardex-filtrado.png"><figcaption>06 · Kardex filtrado con documento, motivo y saldo.</figcaption></figure>
+  <figure><img src="../evidencias/07-pedido-cliente.png"><figcaption>07 · Pedido del cliente con estado y reserva.</figcaption></figure>
+  <div class="grid"><figure class="phone"><img src="../evidencias/08-movil-catalogo.png" style="width:100%"><figcaption>08 · Catálogo en móvil.</figcaption></figure><figure class="phone"><img src="../evidencias/09-movil-menu-admin.png" style="width:100%"><figcaption>09 · Menú del panel en móvil.</figcaption></figure></div>
+</div>
+
+<h2 class="page">15. Guía del administrador</h2>
+<h3>Registrar un producto nuevo</h3>
+<ol>
+  <li>Panel → <strong>Productos</strong> → <strong>+ Nuevo producto</strong>.</li>
+  <li>Completa SKU, nombre, marca y <strong>presentación</strong>. Si no existe, usa «+ Nueva» junto al selector: se crea y queda elegida.</li>
+  <li>Elige categorías. La política de salida (FEFO/FIFO) y si exige caducidad se heredan; cámbialas solo si el producto es una excepción.</li>
+  <li>Agrega al menos un <strong>proveedor</strong> con su costo. Para una caja, elige «Compuesto», su modo y los componentes.</li>
+  <li>Opcional: stock inicial con lote, caducidad y ubicación. Guarda y revisa la lista de comprobación: te dice si queda <em>En venta</em> o qué falta.</li>
+</ol>
+<h3>Recibir mercadería</h3>
+<ol><li><strong>Compras</strong> → «Compra recibida» (o confirma una orden y recíbela después). Indica el proveedor, el empaque (six pack, jaba) y la cantidad de paquetes; el sistema calcula las botellas.</li><li>Para productos con caducidad, registra el lote y su fecha. El Kardex muestra la ENTRADA con costo unitario.</li></ol>
+<h3>Dar de baja un lote vencido</h3>
+<ol><li><strong>Inventario</strong> → busca el producto → el lote aparece como «Vencido».</li><li>«Registrar ajuste» → motivo <strong>Caducidad</strong> → cantidad (máximo, lo disponible del lote) → observación → Guardar. Puedes hacer doble clic sin miedo: se registra una sola vez.</li></ol>
+<h3>Encontrar y corregir un movimiento</h3>
+<ol><li><strong>Kardex</strong> → filtra por producto, tipo, motivo o fechas.</li><li>Si un movimiento es incorrecto, usa «Corregir»: se crea un movimiento compensatorio enlazado y el original se conserva.</li></ol>
+<h3>Pedidos y facturas</h3>
+<ol><li><strong>Pedidos</strong> → abre el pedido → solo aparecen las acciones permitidas (Registrar pago, Despachar, Confirmar entrega, Anular con motivo). Despachar es lo que descuenta el stock.</li><li><strong>Facturas</strong> → «Anular» exige motivo y genera la nota de crédito; después se puede refacturar el pedido.</li></ol>
+<h3>Configuración</h3>
+<p>Parametriza políticas por categoría, empaques, motivos de ajuste, marcas, presentaciones, ubicaciones y unidades. Para no romper el historial, <strong>desactiva</strong> en lugar de eliminar. Las sesiones solo se pueden revocar.</p>
+
+<h2>16. Reflexión</h2>
+<p>El mayor aprendizaje fue que la usabilidad del panel depende de que el servidor explique sus decisiones. Un producto «que no aparece» deja de ser un misterio cuando el diagnóstico dice qué falta y cómo resolverlo. También comprobamos que las pruebas de navegador encuentran problemas reales que las unitarias no ven: el nombre comercial de la caja Zhumir revelaba al cliente cómo se arma, la marca del menú tenía un contraste insuficiente y una validación del formulario de ajuste no estaba conectada. Modelar en unidad mínima con empaques parametrizados resolvió el ejemplo de la media jaba sin casos especiales. Separar FEFO y FIFO por categoría, con excepción por producto, refleja cómo trabaja una licorería. Queda pendiente medir con personas reales y decidir el plan de Render para eliminar el arranque en frío.</p>
+
+<h2>17. Guion de defensa oral (≈ 8 minutos) y flujo final de demostración</h2>
+<ol class="script">
+  <li><strong>Contexto (30 s).</strong> MICHOKS, problema de RDA 3: inventario confiable y panel usable. Arquitectura en una frase: SPA Vue → API REST → PostgreSQL, desplegadas por separado en Render.</li>
+  <li><strong>Seguridad primero (45 s).</strong> Sin sesión, <code>/admin</code> redirige a ingresar; con cliente, «sin permiso»; y aunque se salte la guarda, la API responde 401/403.</li>
+  <li><strong>Tarea 1 (1 min 30 s).</strong> Registrar un producto con presentación nueva creada en el momento y un proveedor real. Provocar un SKU duplicado: error junto al campo y datos conservados. Mostrar el diagnóstico: Agotado → falta stock.</li>
+  <li><strong>Compra y Kardex (1 min).</strong> Recibir una jaba de 12: 12 botellas, costo unitario = costo/12 y lote con caducidad. Kardex: ENTRADA. Vender 6 demuestra que media jaba no se pierde.</li>
+  <li><strong>FEFO vs FIFO (1 min).</strong> Coca-Cola: sale el lote que vence antes aunque haya ingresado después. Whisky: sale el que ingresó antes.</li>
+  <li><strong>Tarea 2 (1 min).</strong> Lote vencido → ajuste por Caducidad con doble clic → un solo movimiento.</li>
+  <li><strong>Tarea 3 (45 s).</strong> Encontrar el movimiento en el Kardex con filtros y corregirlo con un movimiento compensatorio.</li>
+  <li><strong>Compuestos y cliente (1 min).</strong> Caja Zhumir x12: la disponibilidad la limita el sabor escaso. Vista del cliente: una sola unidad, sin componentes ni costos (también en la respuesta de la API).</li>
+  <li><strong>Pedido (45 s).</strong> Checkout idempotente → reserva por lote; despachar → salida; anular → liberación; anular factura → nota de crédito.</li>
+  <li><strong>Cierre (30 s).</strong> Pruebas: 30 backend, 36 Vitest, 10 Playwright y axe. Pendientes honestos: evaluación con usuarios, merge a producción y arranque en frío.</li>
+</ol>
+<p><strong>Preguntas probables:</strong> ¿por qué no editar el Kardex? (trazabilidad: solo movimientos compensatorios) · ¿qué pasa si dos administradores despachan a la vez? (bloqueo <code>FOR UPDATE</code> y transición validada: el segundo recibe 409) · ¿cómo se evita el doble pedido? (<code>Idempotency-Key</code> guardada con el resultado).</p>
+
+<h2 class="page">18. Matriz RDA 3 · clases 12 a 16</h2>
+<p class="small">Los temas de cada clase se agrupan según los requisitos del enunciado de RDA 3.</p>
+<table>
+  <tr><th style="width:8%">Clase</th><th style="width:30%">Resultado esperado</th><th style="width:44%">Evidencia</th><th style="width:18%">Estado</th></tr>
+  <tr><td>12</td><td>SPA Vue 3: componentes, router, rutas perezosas, composables, identidad visual</td><td><code>src/router</code>, <code>src/composables</code>, <code>src/components</code>; build con un fragmento por vista; capturas 01, 08, 09</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>12</td><td>Guardas por sesión y rol, con autorización también en el backend</td><td>Vitest «guardas de ruta», E2E «rutas protegidas», rda3 401/403</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13</td><td>Formularios completos, selectores desde la API, históricos inactivos y validación en 3 capas</td><td>Matriz §3, §5; rda3 «selectores…»; Vitest «selectores con históricos»; captura 03</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13</td><td>HCI: principios por pantalla y prueba de 3 tareas</td><td>§9; <code>test-results/hci-timings.json</code></td><td><span class="pill ok">Automatizado</span> · <span class="pill opt">Usuarios pendientes</span></td></tr>
+  <tr><td>14</td><td>CRUD de productos con presentación y proveedores reales; compuestos</td><td>E2E Tarea 1; rda3 «CRUD…» y «compuestos: caja Zhumir…»</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14</td><td>Lotes, caducidad, FEFO/FIFO, Kardex con filtros y correcciones trazables</td><td>rda3 FEFO/FIFO, baja por caducidad, corrección compensatoria; capturas 04–06</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14</td><td>Pedidos y facturas: estados, reserva, salida, liberación, idempotencia y anulación</td><td>§6; rda3 pedidos, cancelación y facturas; E2E checkout idempotente</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>15</td><td>Seguridad: JWT, roles, propiedad, CORS, validación, variables de entorno, OWASP y registro sin datos sensibles</td><td>§10 con 5 riesgos OWASP y su evidencia</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>15</td><td>Vitest, ESLint, build, integración y navegador; rendimiento antes/después</td><td>§11, §12</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16</td><td>Frontend desplegado en Render, Vercel o Netlify</td><td>https://michoks-frontend.onrender.com responde 200</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16</td><td>API RDA 3 en Render y verificación completa desde la URL publicada</td><td>§13: falta aprobar el merge a <code>main</code> del Backend y ampliar <code>CORS_ORIGIN</code></td><td><span class="pill warn">Depende de acceso</span></td></tr>
+  <tr><td>16</td><td>Commits progresivos y enlaces de rama/PR</td><td>Frontend: 7 commits en <code>rda3-vue-spa</code>; Backend: 7 commits en <code>rda3-inventario-kardex</code></td><td><span class="pill ok">Ramas</span> · <span class="pill warn">PR por abrir</span></td></tr>
+  <tr><td>16</td><td>Google Maps para la dirección de entrega</td><td>La dirección manual se mantiene y funciona; el mapa no se integró</td><td><span class="pill opt">Opcional · pendiente</span></td></tr>
+  <tr><td>16</td><td>Revisión del proyecto de otro grupo</td><td>No se recibió el enlace</td><td><span class="pill opt">Pendiente del enlace</span></td></tr>
+</table>
+
+</body>
+</html>
