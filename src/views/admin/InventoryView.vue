@@ -37,7 +37,7 @@ async function done() { adjusting.value = null; assembling.value = false; await 
   </div>
 
   <section v-if="expired.data.value.length" class="alert alert-warn" style="margin-bottom:16px" aria-labelledby="exp-title">
-    <strong id="exp-title">Lotes vencidos con stock ({{ expired.data.value.length }} productos)</strong>
+    <strong id="exp-title">Lotes vencidos con stock ({{ expired.data.value.length }} {{ expired.data.value.length === 1 ? 'producto' : 'productos' }})</strong>
     <span>Dalos de baja con el motivo “Caducidad” para que no cuenten como disponibles:</span>
     <div class="row">
       <button v-for="p in expired.data.value" :key="p.id_producto" class="btn btn-sm" type="button" @click="productId = p.id_producto">{{ p.nombre }} · {{ formatNumber(p.vencido) }} u.</button>
@@ -82,7 +82,7 @@ async function done() { adjusting.value = null; assembling.value = false; await 
       <DataState :empty="!product.data.value.lotes.length" empty-title="Sin lotes registrados" empty-text="Registra una compra recibida o un ajuste de sobrante para crear el primer lote.">
         <div class="table-wrap">
           <table class="data responsive">
-            <caption>Lotes en orden de vencimiento · el resaltado sale primero con {{ product.data.value.politica }}</caption>
+            <caption>Lotes en orden de salida {{ product.data.value.politica === 'FEFO' ? 'por caducidad más próxima' : 'por fecha de ingreso' }} · el resaltado sale primero con {{ product.data.value.politica }}</caption>
             <thead><tr><th>Lote</th><th>Ingreso</th><th>Caducidad</th><th>Ubicación</th><th class="num">Cantidad</th><th class="num">Reservado</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
             <tbody>
               <tr v-for="l in product.data.value.lotes" :key="l.id_existencia" :style="l.id_existencia === nextOut ? 'background:color-mix(in srgb,var(--lime) 30%,transparent)' : ''">
