@@ -197,6 +197,11 @@
   <tr><td>Después: SPA Vue con Vite (Render)</td><td>michoks-frontend.onrender.com</td><td>989 ms</td><td>425 ms</td><td>21–34</td><td>0,23–0,6 MB</td><td><span class="pill ok">Sí</span></td></tr>
 </table>
 <p>Mejora: −43 % en la primera carga, −58 % en la mediana y unas 10 veces menos bytes, gracias a los fragmentos por vista, las imágenes perezosas con tamaño fijo y no descargar el código del panel en la tienda. Como referencia, la misma compilación servida en local tarda 126 ms (primera carga) y 92 ms (mediana).</p>
+<table>
+  <tr><th>Llamada del panel en producción</th><th>Antes</th><th>Después</th><th>¿Cumple 3000 ms?</th></tr>
+  <tr><td><code>GET /admin/resumen</code> (contadores del panel y del menú)</td><td>3207–3305 ms</td><td>159–293 ms (mediana 173 ms, 5 mediciones)</td><td><span class="pill bad">No</span> → <span class="pill ok">Sí</span></td></tr>
+  <tr><td><code>GET /admin/productos?limit=20</code></td><td colspan="2">465 ms (sin cambios)</td><td><span class="pill ok">Sí</span></td></tr>
+</table>
 <p class="note">El riesgo real para el criterio de 3000 ms es el <strong>arranque en frío</strong> del plan gratuito de Render: la primera llamada a <code>/salud</code> tardó <strong>22,3 s</strong> después de un periodo inactivo. Mitigación actual: el catálogo muestra el estado de carga con reintento y el tiempo límite de <code>api.js</code>. Para cumplir el criterio siempre, hace falta un plan sin suspensión o un ping programado, que es una decisión de costo del equipo.</p>
 
 <h2>13. Despliegue y verificación</h2>
@@ -224,9 +229,9 @@
 </table>
 <table>
   <tr><th>Hallazgo en producción</th><th>Impacto</th><th>Acción</th><th>Estado</th></tr>
-  <tr><td><code>/admin/resumen</code> tarda 3207–3305 ms (3 mediciones), por encima del criterio de 3000 ms. Calculaba <code>visible_en_tienda()</code> y <code>disponible()</code> unas 1500 veces por petición en una base con poca CPU. Las demás llamadas del panel tardan 300–465 ms</td><td>El menú lateral y el Resumen tardan en mostrar los contadores; el resto de la pantalla no se bloquea</td><td>Consulta por conjuntos (una pasada con agregados) en la rama <code>rda3-rendimiento-resumen</code>: misma respuesta, de 108 ms a 1 ms en local, con una prueba de equivalencia contra las funciones de referencia (30/30)</td><td><span class="pill warn">Corregido en rama · por desplegar</span></td></tr>
+  <tr><td><code>/admin/resumen</code> tarda 3207–3305 ms (3 mediciones), por encima del criterio de 3000 ms. Calculaba <code>visible_en_tienda()</code> y <code>disponible()</code> unas 1500 veces por petición en una base con poca CPU. Las demás llamadas del panel tardan 300–465 ms</td><td>El menú lateral y el Resumen tardan en mostrar los contadores; el resto de la pantalla no se bloquea</td><td>Consulta por conjuntos (una pasada con agregados), con prueba de equivalencia contra las funciones de referencia (30/30). Merge aprobado a <code>main</code> (<code>ca641f5..0153781</code>) y deploy en vivo a las 05:05 UTC sin interrupción. <strong>Producción: de 3207–3305 ms a 159–293 ms (mediana 173 ms)</strong>, con los mismos contadores</td><td><span class="pill ok">Corregido y verificado</span></td></tr>
   <tr><td>Los productos del catálogo importado tienen marca «Sin especificar» y «Sin proveedor»</td><td>El diagnóstico muestra la alerta SIN_PROVEEDOR; no se puede trazar el costo de origen hasta registrar compras</td><td>Asignar el proveedor y su costo en cada producto, o registrar la primera compra recibida, que crea la relación</td><td><span class="pill warn">Dato a completar por el equipo</span></td></tr>
-  <tr><td>El título de la tabla de lotes decía «en orden de vencimiento» también para productos FIFO, aunque el orden real era por fecha de ingreso</td><td>Texto engañoso (correspondencia con el mundo real)</td><td>Ahora dice «orden de salida por caducidad más próxima» (FEFO) o «por fecha de ingreso» (FIFO)</td><td><span class="pill ok">Corregido</span></td></tr>
+  <tr><td>El título de la tabla de lotes decía «en orden de vencimiento» también para productos FIFO, aunque el orden real era por fecha de ingreso</td><td>Texto engañoso (correspondencia con el mundo real)</td><td>Ahora dice «orden de salida por caducidad más próxima» (FEFO) o «por fecha de ingreso» (FIFO); el plural «1 productos» también se corrigió. Publicado (<code>1eb2c10</code>) y comprobado en producción</td><td><span class="pill ok">Corregido y verificado</span></td></tr>
 </table>
 
 <h2 class="page">14. Evidencias (capturas reales)</h2>
@@ -282,7 +287,7 @@
   <li><strong>Tarea 3 (45 s).</strong> Encontrar el movimiento en el Kardex con filtros y corregirlo con un movimiento compensatorio.</li>
   <li><strong>Compuestos y cliente (1 min).</strong> Caja Zhumir x12: la disponibilidad la limita el sabor escaso. Vista del cliente: una sola unidad, sin componentes ni costos (también en la respuesta de la API).</li>
   <li><strong>Pedido (45 s).</strong> Checkout idempotente → reserva por lote; despachar → salida; anular → liberación; anular factura → nota de crédito.</li>
-  <li><strong>Cierre (30 s).</strong> Pruebas: 30 backend, 36 Vitest, 10 Playwright y axe. Despliegue verificado desde la URL publicada. Pendientes honestos: evaluación con usuarios, regla de reescritura, desplegar la optimización del Resumen y arranque en frío.</li>
+  <li><strong>Cierre (30 s).</strong> Pruebas: 30 backend, 36 Vitest, 10 Playwright y axe. Despliegue verificado desde la URL publicada. Hallazgo de producción: el Resumen tardaba 3,2 s y se corrigió a 173 ms. Pendientes honestos: evaluación con usuarios, regla de reescritura y arranque en frío.</li>
 </ol>
 <p><strong>Preguntas probables:</strong> ¿por qué no editar el Kardex? (trazabilidad: solo movimientos compensatorios) · ¿qué pasa si dos administradores despachan a la vez? (bloqueo <code>FOR UPDATE</code> y transición validada: el segundo recibe 409) · ¿cómo se evita el doble pedido? (<code>Idempotency-Key</code> guardada con el resultado).</p>
 
@@ -301,7 +306,7 @@
   <tr><td>15</td><td>Vitest, ESLint, build, integración y navegador; rendimiento antes/después</td><td>§11, §12</td><td><span class="pill ok">Verificado</span></td></tr>
   <tr><td>16</td><td>Frontend desplegado en Render, Vercel o Netlify</td><td>https://michoks-frontend.onrender.com responde 200</td><td><span class="pill ok">Verificado</span></td></tr>
   <tr><td>16</td><td>API RDA 3 en Render y verificación desde la URL publicada</td><td>§13: deploy <code>ca641f5</code> en vivo, 13/15 verificaciones de solo lectura (las 2 fallas son la regla de reescritura); captura 10–11</td><td><span class="pill ok">Verificado</span> · <span class="pill warn">Rewrite manual</span></td></tr>
-  <tr><td>16</td><td>Recorrido del panel administrativo en producción</td><td>§13.1: 9 secciones recorridas en lectura, capturas 12–16; hallazgo de rendimiento corregido en rama</td><td><span class="pill ok">Verificado</span> · <span class="pill warn">Ajuste por desplegar</span></td></tr>
+  <tr><td>16</td><td>Recorrido del panel administrativo en producción</td><td>§13.1: 9 secciones recorridas en lectura, capturas 12–16; el Resumen bajó de ~3,2 s a 173 ms en producción</td><td><span class="pill ok">Verificado</span></td></tr>
   <tr><td>16</td><td>Commits progresivos y enlaces de rama/PR</td><td>Frontend: commits progresivos en <code>rda3-vue-spa</code>; Backend: 7 commits en <code>rda3-inventario-kardex</code>, ya fusionados en <code>main</code></td><td><span class="pill ok">Ramas</span> · <span class="pill warn">PR por abrir</span></td></tr>
   <tr><td>16</td><td>Google Maps para la dirección de entrega</td><td>La dirección manual se mantiene y funciona; el mapa no se integró</td><td><span class="pill opt">Opcional · pendiente</span></td></tr>
   <tr><td>16</td><td>Revisión del proyecto de otro grupo</td><td>No se recibió el enlace</td><td><span class="pill opt">Pendiente del enlace</span></td></tr>
