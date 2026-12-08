@@ -2,6 +2,7 @@ name: CI y publicación frontend
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,40 +27,53 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node js/tests/build-pwa.mjs
-      - run: find js -name '*.js' -not -path '*/tests/*' -exec node --check {} \;
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
       - uses: actions/checkout@v4
         with:
           repository: Brayton230406/Backend
+          ref: ${{ github.head_ref == 'rda3-vue-spa' && 'rda3-inventario-kardex' || 'main' }}
           path: backend-test
-      - name: Preparar tienda de prueba
+      - name: API de pruebas con datos ficticios del RDA 3
         working-directory: backend-test
         run: |
           npm ci
           npm run db:migrate
           npm run db:seed
           npm run db:import-catalog
-          npm run db:demo
-          QA_ADMIN_PASSWORD=$(openssl rand -hex 24)
-          echo "::add-mask::$QA_ADMIN_PASSWORD"
-          echo "QA_ADMIN_PASSWORD=$QA_ADMIN_PASSWORD" >> "$GITHUB_ENV"
-          echo "$QA_ADMIN_PASSWORD" | npm run admin:create -- admin_qa admin@example.test Administrador QA
-          npm start > /tmp/backend.log 2>&1 &
-      - run: |
-          npm start > /tmp/frontend.log 2>&1 &
-          npx playwright install --with-deps chromium
-          npm run test:browser
-      - name: Preparar archivos públicos
+          RDA3_DEMO=true npm run db:demo-rda3
+          echo "QA_ADMIN_USER=admin_qa" >> "$GITHUB_ENV"
+          echo "QA_CLIENT_USER=cliente_qa" >> "$GITHUB_ENV"
+          QA_ADMIN_PASSWORD=$(openssl rand -hex 24); QA_CLIENT_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$QA_ADMIN_PASSWORD"; echo "::add-mask::$QA_CLIENT_PASSWORD"
+          echo "QA_ADMIN_PASSWORD=$QA_ADMIN_PASSWORD" >> "$GITHUB_ENV"; echo "QA_CLIENT_PASSWORD=$QA_CLIENT_PASSWORD" >> "$GITHUB_ENV"
+          printf '%s' "$QA_ADMIN_PASSWORD" | npm run admin:create -- admin_qa admin@example.test Administrador QA
+          JWT_SECRET=$(openssl rand -hex 32) CORS_ORIGIN=http://localhost:5173 PORT=5050 npm start > /tmp/backend.log 2>&1 &
+          sleep 5
+          curl -sf -X POST http://127.0.0.1:5050/api/v1/auth/registro -H 'Content-Type: application/json' \
+            -d "{\"nombre\":\"Cliente QA\",\"nombre_usuario\":\"cliente_qa\",\"correo\":\"cliente@example.test\",\"password\":\"$QA_CLIENT_PASSWORD\",\"mayor_edad\":true,\"acepta_terminos\":true}" > /dev/null
+      - name: Pruebas de navegador (Playwright + axe)
         run: |
-          mkdir public
-          cp -R assets js vendor index.html cuenta.html manifest.webmanifest sw.js public/
-          rm -r public/js/tests
-          cp -R public/js "public/js-${GITHUB_SHA}"
-          sed -i "s|src=\"\(\./\)\?js/|src=\"js-${GITHUB_SHA}/|g" public/index.html public/cuenta.html
-      - uses: actions/upload-pages-artifact@v3
+          npx vite --host localhost --port 5173 > /tmp/frontend.log 2>&1 &
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          path: public
+          name: evidencias-e2e
+          path: |
+            test-results
+            docs/evidencias
+      - name: Build para GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        run: VITE_BASE=/Frontend/ npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     environment:

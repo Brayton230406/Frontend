@@ -1,23 +1,35 @@
-# MICHOKS · Tienda web
+# MICHOKS · Frontend (Vue 3)
 
-[Abre la tienda](https://brayton230406.github.io/Frontend/) en un navegador móvil o de escritorio. GitHub Pages entrega HTML, CSS y JavaScript; el catálogo, las existencias, las cuentas y los pedidos provienen de la [API de Render](https://michoks-web.onrender.com/api/v1).
+SPA de la licorería MICHOKS: tienda para clientes y panel administrativo por tareas. Consume la [API REST de Render](https://michoks-web.onrender.com/api/v1) ([backend](https://github.com/Brayton230406/Backend)).
+
+## Stack
+
+Vue 3 (Composition API) · Vue Router 4 con rutas perezosas y guardas por sesión/rol · composables (`useSession`, `useCart`, `useForm`, `useListQuery`, `useOptions`, `useAsync`) · Vite 7 · Vitest + Vue Test Utils · Playwright + axe-core · ESLint (`eslint-plugin-vue`).
 
 ## Desarrollo
 
-Con Node.js 22 o superior, ejecuta `npm ci` y `npm start` en esta carpeta. Abre `http://127.0.0.1:5173`. El servidor de desarrollo reenvía las peticiones a `http://127.0.0.1:5050`. Configura `BACKEND_URL` si ejecutas el [backend](https://github.com/Brayton230406/Backend) en otro puerto. El cliente publicado usa HTTPS.
+```bash
+npm ci
+cp .env.example .env   # opcional: BACKEND_URL del backend local
+npm run dev            # http://localhost:5173 (proxy /api → BACKEND_URL)
+```
 
-## Organización MVC
+| Script | Qué hace |
+| --- | --- |
+| `npm run lint` | ESLint sobre `src` y pruebas |
+| `npm test` | Pruebas unitarias (reglas, guardas, componentes) |
+| `npm run build` | Build de producción en `dist/` (+ `404.html` para rutas SPA) |
+| `npm run test:e2e` | Recorridos en navegador contra una **API de pruebas** (requiere `QA_ADMIN_*`, `QA_CLIENT_*`) |
 
-- **Modelos:** `js/models/catalog.js` obtiene páginas de diez productos. `js/models/cart.js` contiene las operaciones de cantidad y total. Los módulos de `js/services` encapsulan HTTP y la sesión.
-- **Vistas:** `index.html`, `cuenta.html`, `js/views` y los componentes muestran el catálogo, los detalles, formularios y pedidos. Las tarjetas comparten una plantilla. El contenido dinámico se escapa antes de insertarse como HTML.
-- **Controladores:** `js/controllers/store.js` administra eventos, filtros, sincronización del carrito y checkout. `js/controllers/account.js` enlaza la vista de cuenta con autenticación y administración. `js/app.js` inicializa la aplicación.
+Variables: `VITE_API_URL` (API pública), `VITE_BASE` (`/` en Render/Netlify, `/Frontend/` en GitHub Pages). No hay secretos en el frontend: el JWT se guarda por pestaña en `sessionStorage` y el backend revalida rol y propiedad en cada petición.
 
-## Flujos
+## Organización
 
-Un visitante puede buscar, filtrar y consultar productos. Al intentar comprar se abre el inicio de sesión. Un cliente puede modificar el carrito persistido en PostgreSQL, registrar un pedido y revisar sus propios pedidos. Un administrador tiene acceso al esquema, los registros y las operaciones de inventario. El servidor vuelve a validar cada permiso.
+- `src/views/store`: catálogo, producto, carrito, checkout idempotente, ingreso/registro, mis pedidos.
+- `src/views/admin`: Resumen, Productos, Proveedores, Compras, Inventario (lotes, ajustes, armado), Kardex, Pedidos, Facturas y Configuración (catálogos secundarios, políticas, motivos, empaques, usuarios, sesiones).
+- `src/components`: campos con errores accesibles, buscador combobox, estados de carga/vacío/error, diálogos, formularios de ajuste, armado y transición.
+- `src/lib`: reglas puras probadas (validación espejo del backend, orden FEFO/FIFO, carrito, formatos, estados).
 
-Los formularios tienen etiquetas; los mensajes de operación se anuncian por regiones de estado. Los diálogos controlan el foco. El JWT se conserva por pestaña en sessionStorage. Ante 401 se descarta la sesión. Un 403 informa del permiso faltante y un error de red ofrece un mensaje de recuperación.
+## Publicación
 
-## Prueba de compra y publicación
-
-Con el backend conectado a una base exclusiva de pruebas que tenga catálogo e inventario de demostración, inicia ambos servidores. Ejecuta `npx playwright install chromium` y `npm run test:browser`. La prueba usa un navegador móvil, crea una cuenta, confirma que el carrito persiste al recargar, comprueba accesibilidad con axe y registra un pedido por teclado. Usa `FRONTEND_PORT` si cambias el puerto. GitHub Actions verifica los módulos y el recorrido de compra antes de publicar en Pages.
+GitHub Actions ejecuta lint, Vitest, build y Playwright contra un backend efímero con datos ficticios; en `main` publica en GitHub Pages. Para Render (sitio estático): build `npm ci && npm run build`, carpeta `dist`, regla de reescritura `/* → /index.html`, variable `VITE_API_URL`.
