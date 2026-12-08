@@ -1,5 +1,8 @@
 # MICHOKS · Frontend (Vue 3)
 
+> **RDA 3:** resumen en español de lo que se hizo y se corrigió, con todos los enlaces (tienda, panel, informe PDF y capturas) → [CAMBIOS-RDA3.md](CAMBIOS-RDA3.md)
+
+
 SPA de la licorería MICHOKS: tienda para clientes y panel administrativo por tareas. Consume la [API REST de Render](https://michoks-web.onrender.com/api/v1) ([backend](https://github.com/Brayton230406/Backend)).
 
 ## Stack
