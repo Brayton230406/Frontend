@@ -247,6 +247,11 @@ test('7 · armar 1 caja lista para regalar descuenta 4 de cada sabor por FIFO', 
   expect(stock('Zhumir Coco 700 ml')).toBe(20);
   expect(stock('Zhumir Maracuyá 700 ml')).toBe(8);
   expect(stock('Caja surtida Zhumir x12')).toBe(2); // min(20/4, 8/4, 8/4)
+  // Costo del lote armado = componentes consumidos (4 + 4 + 4 botellas a 5,50) ÷ 1 caja = 66,00.
+  const regalo = await productId(request, 'ZH-REGALO-12');
+  const entry = (await get(request, `/admin/kardex?producto=${regalo}&tipo=${encodeURIComponent('Entrada por armado')}`)).data[0];
+  expect(entry.codigo_lote).toMatch(/^ARM-\d+$/);
+  expect([Number(entry.costo_unitario), Number(entry.costo_total)]).toEqual([66, 66]);
 });
 
 test('8 · el cliente se registra y compra 1 caja surtida + media jaba de Coco (6 botellas)', async ({ page, request }) => {
