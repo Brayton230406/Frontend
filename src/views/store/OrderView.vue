@@ -43,9 +43,11 @@ async function cancel() {
             <template v-if="order.data.value.factura">
               <h3>Factura {{ order.data.value.factura.numero }} <StatusBadge :tone="invoiceTone(order.data.value.factura.estado)" :label="order.data.value.factura.estado" /></h3>
               <dl class="kv">
-                <dt>Subtotal</dt><dd>{{ formatMoney(order.data.value.factura.subtotal) }}</dd>
-                <dt>IVA</dt><dd>{{ formatMoney(order.data.value.factura.impuesto) }}</dd>
+                <dt>Productos</dt><dd>{{ formatMoney(order.data.value.factura.subtotal - (order.data.value.factura.entrega || 0)) }}</dd>
+                <dt>IVA (15 %)</dt><dd>{{ formatMoney(order.data.value.factura.impuesto) }}</dd>
+                <template v-if="order.data.value.factura.entrega"><dt>Entrega a domicilio</dt><dd>{{ formatMoney(order.data.value.factura.entrega) }}</dd></template>
                 <dt>Total</dt><dd><strong>{{ formatMoney(order.data.value.factura.total) }}</strong></dd>
+                <dt>Pagado</dt><dd>{{ formatMoney(order.data.value.factura.pagado) }}</dd>
               </dl>
             </template>
           </div>

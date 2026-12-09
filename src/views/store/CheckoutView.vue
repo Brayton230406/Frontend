@@ -5,7 +5,7 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import FormField from '../../components/FormField.vue';
 import { listBranches } from '../../services/catalog.service.js';
-import { createOrder } from '../../services/orders.service.js';
+import { createOrder, paySimulated } from '../../services/orders.service.js';
 import { useForm } from '../../composables/useForm.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useCart } from '../../composables/useCart.js';
@@ -42,7 +42,15 @@ async function submit() {
   if (!order) return;
   idem.done();
   cart.clear();
-  notify(`Pedido #${order.id_pedido} registrado. Reservamos tus productos.`);
+  // Con tarjeta (simulada) el cobro se hace al registrar: el pedido queda Pagado y su factura saldada.
+  if (v.metodo_pago === 'tarjeta') {
+    try {
+      await paySimulated(order.id_pedido);
+      notify(`Pedido #${order.id_pedido} registrado y pagado con tarjeta. Reservamos tus productos.`);
+    } catch (e) {
+      notify(`Pedido #${order.id_pedido} registrado, pero el pago con tarjeta no se completó: ${e.message} La tienda lo cobrará al entregarlo.`, 'warn', 9000);
+    }
+  } else notify(`Pedido #${order.id_pedido} registrado. Reservamos tus productos.`);
   router.push({ name: 'mi-pedido', params: { id: order.id_pedido } });
 }
 </script>

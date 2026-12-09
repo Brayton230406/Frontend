@@ -5,3 +5,4 @@ export const listMyOrders = () => data(api.get('/pedidos/mis-pedidos'));
 export const getMyOrder = id => data(api.get('/pedidos/' + id));
 export const createOrder = (body, idempotencyKey) => data(api.post('/pedidos', body, { idempotencyKey }));
 export const cancelMyOrder = (id, motivo) => api.post(`/pedidos/${id}/cancelacion`, { motivo });
+export const paySimulated = id => data(api.post(`/pedidos/${id}/pago-simulado`, {}));

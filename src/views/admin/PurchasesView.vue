@@ -40,6 +40,7 @@ const unitPackId = () => packs.items.value.find(p => Number(p.unidades) === 1)?.
 
 // Productos que vende el proveedor elegido, con su empaque y último precio.
 const catalog = ref([]);
+const catalogLoading = ref(false);
 const showAll = ref(false);
 const relation = id => catalog.value.find(r => r.id_producto === id);
 const productOptions = computed(() => {
@@ -48,10 +49,19 @@ const productOptions = computed(() => {
   const mine = new Set(catalog.value.map(r => r.id_producto));
   return all.filter(p => mine.has(p.value));
 });
+// Mientras llega la respuesta no se afirma que el proveedor no tenga productos; si el usuario cambia de proveedor
+// antes de que responda la consulta anterior, esa respuesta vieja se descarta.
+let catalogRequest = 0;
 watch(() => form.values.id_proveedor, async id => {
+  const request = ++catalogRequest;
   catalog.value = []; showAll.value = false;
-  if (!id) return;
-  try { catalog.value = await listSupplierProducts(id); } catch { catalog.value = []; }
+  if (!id) { catalogLoading.value = false; return; }
+  catalogLoading.value = true;
+  let rows = [];
+  try { rows = await listSupplierProducts(id); } catch { rows = []; }
+  if (request !== catalogRequest) return;
+  catalog.value = rows;
+  catalogLoading.value = false;
   form.values.items.forEach(proposePrice);
 }, { immediate: true });
 
@@ -173,7 +183,8 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
     </fieldset>
     <fieldset class="vstack gap-3">
       <legend>Productos</legend>
-      <p v-if="form.values.id_proveedor && catalog.length" class="small text-body-secondary" style="margin:0">
+      <p v-if="form.values.id_proveedor && catalogLoading" class="small text-body-secondary" role="status" style="margin:0">Cargando los productos de este proveedor…</p>
+      <p v-else-if="form.values.id_proveedor && catalog.length" class="small text-body-secondary" style="margin:0">
         Se muestran los {{ catalog.length }} productos que vende este proveedor.
         <label class="check d-inline-flex" style="margin-left:8px"><input v-model="showAll" class="form-check-input" type="checkbox"> Ver todos los productos</label>
       </p>

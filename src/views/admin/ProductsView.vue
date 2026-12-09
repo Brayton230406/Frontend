@@ -7,7 +7,7 @@ import StatusBadge from '../../components/StatusBadge.vue';
 import SearchSelect from '../../components/SearchSelect.vue';
 import { listProducts, deleteProduct, reactivateProduct } from '../../services/products.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
-import { useOptions } from '../../composables/useOptions.js';
+import { useOptions, invalidateOptions } from '../../composables/useOptions.js';
 import { confirmAction, notify } from '../../composables/useFeedback.js';
 import { formatMoney, formatNumber } from '../../lib/format.js';
 import { publicationTone } from '../../lib/catalog.js';
@@ -28,12 +28,13 @@ async function remove(p) {
   if (!ok) return;
   try {
     const data = await deleteProduct(p.id_producto);
+    ['productos', 'productos_simples'].forEach(invalidateOptions);
     notify(data.accion === 'desactivado' ? data.mensaje : `${p.nombre} se eliminó.`, data.accion === 'desactivado' ? 'warn' : 'ok', 9000);
     list.retry();
   } catch (e) { notify(e.message, 'danger'); }
 }
 async function reactivate(p) {
-  try { await reactivateProduct(p.id_producto); notify(`${p.nombre} se reactivó. Revisa si debe mostrarse en la tienda.`); list.retry(); }
+  try { await reactivateProduct(p.id_producto); ['productos', 'productos_simples'].forEach(invalidateOptions); notify(`${p.nombre} se reactivó. Revisa si debe mostrarse en la tienda.`); list.retry(); }
   catch (e) { notify(e.message, 'danger'); }
 }
 </script>

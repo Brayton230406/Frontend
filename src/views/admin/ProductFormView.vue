@@ -10,7 +10,7 @@ import DataState from '../../components/DataState.vue';
 import QuickCreate from '../../components/QuickCreate.vue';
 import { getProduct, saveProduct, nextSku } from '../../services/products.service.js';
 import { useForm } from '../../composables/useForm.js';
-import { useOptions, selectableOptions } from '../../composables/useOptions.js';
+import { useOptions, selectableOptions, invalidateOptions } from '../../composables/useOptions.js';
 import { notify, confirmAction } from '../../composables/useFeedback.js';
 import { validateProduct } from '../../lib/validation.js';
 import { formatDate, formatNumber, formatMoney } from '../../lib/format.js';
@@ -115,6 +115,8 @@ async function save() {
   if (!saved) return;
   markClean();
   refreshSummary();
+  // Compras, Inventario y Kardex deben ver el producto recién creado o editado sin recargar la página.
+  ['productos', 'productos_simples'].forEach(invalidateOptions);
   const label = saved.estado_catalogo?.etiqueta;
   notify(editing.value ? `Producto guardado${label ? ` · ${label}` : ''}.` : `Producto creado con el SKU ${saved.sku}. Para tener stock, registra su primera compra al proveedor.`);
   if (!editing.value) router.replace({ name: 'admin-producto', params: { id: saved.id_producto } });

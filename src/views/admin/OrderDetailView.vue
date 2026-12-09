@@ -42,6 +42,7 @@ async function done(r) { action.value = null; notify(`Pedido #${r.id_pedido}: ${
           </div>
           <dl class="kv" style="margin-top:12px">
             <dt>Factura</dt><dd>{{ order.data.value.factura || '—' }} <span v-if="order.data.value.estado_factura" class="text-body-secondary">({{ order.data.value.estado_factura }})</span></dd>
+            <template v-if="order.data.value.entrega"><dt>Entrega</dt><dd>{{ formatMoney(order.data.value.entrega) }} <span class="text-body-secondary">(incluida en el total)</span></dd></template>
             <dt>Total</dt><dd>{{ formatMoney(order.data.value.total_factura || order.data.value.subtotal) }}</dd>
             <dt>Pagado</dt><dd>{{ formatMoney(order.data.value.pagado) }}</dd>
             <dt v-if="order.data.value.envio">Envío</dt><dd v-if="order.data.value.envio">{{ order.data.value.envio.transportista }} · {{ order.data.value.envio.estado }} <span v-if="order.data.value.envio.guia">· guía {{ order.data.value.envio.guia }}</span></dd>

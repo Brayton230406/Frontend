@@ -97,6 +97,24 @@ Pensado para un usuario final que no sabe de bases de datos: nada de inventar o 
   - las ubicaciones se muestran con su descripción.
 - **Pruebas:** lint 0 · Vitest 41/41 · Playwright 12/12 (incluye `codigos-automaticos.spec.js`) · flujo desde cero 11/11 · build OK.
 
+## Pagos con tarjeta, entrega y Compras (9 de diciembre de 2026)
+
+Se encontraron al recorrer producción con el producto Puntas, la compra #12 y el pedido #39.
+
+- **Compras desde un producto recién creado:**
+  - el formulario de producto invalida la lista de productos en caché al guardar, eliminar o reactivar. Antes Compras usaba la lista anterior y el producto nuevo aparecía sin elegir;
+  - mientras carga el catálogo del proveedor se muestra «Cargando los productos de este proveedor…», en lugar de «Este proveedor aún no tiene productos registrados»;
+  - se descartan las respuestas de un proveedor anterior.
+- **Tarjeta (pago simulado):**
+  - el checkout cobra al registrar el pedido, que queda Pagado con la factura saldada;
+  - al migrar a Vue se había perdido esta llamada.
+- **Detalle del pedido:**
+  - el cliente ve productos, IVA, entrega a domicilio, total y lo pagado;
+  - administración ve la entrega incluida en el total.
+- **Pruebas:** nueva `tests/e2e/pagos-y-entrega.spec.js`.
+  - Sin la corrección, falla igual que en producción.
+  - e2e 14/14, flujo desde cero 11/11, unitarias 41/41, ESLint 0.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).
