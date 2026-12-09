@@ -125,6 +125,12 @@ Se encontraron al recorrer producción con el producto Puntas, la compra #12 y e
 - **Sin pagar:** el cliente ve «La factura completa estará disponible cuando el pedido esté pagado.».
 - **Pruebas:** e2e 15/15.
 
+## Despacho a domicilio (9 de diciembre de 2026)
+
+- **Diálogo «Despachar» para pedidos a domicilio:** pide la tarifa de entrega (la estándar, USD 3,00, ya elegida) y la ventana de entrega (desde y hasta), rellenada con las próximas 2 horas.
+- **Validación en pantalla:** transportista obligatorio, y la ventana debe terminar después de empezar.
+- **Pruebas:** `pagos-y-entrega.spec.js` ahora despacha y entrega el pedido a domicilio desde el panel. e2e 15/15 y flujo desde cero 11/11.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).

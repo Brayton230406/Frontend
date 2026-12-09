@@ -83,6 +83,23 @@ test('tarjeta simulada con entrega: pedido Pagado y factura con entrega, saldada
   await page.getByRole('link', { name: `Ver factura WEB-${id}` }).click();
   await expect(page.getByRole('heading', { name: `Factura WEB-${id}` })).toBeVisible();
   await expect(page.getByText(`ref. SIM-${id}`)).toBeVisible();
+
+  // Despacho a domicilio desde el panel. Antes fallaba siempre: «Delivery requiere dirección propia, tarifa vigente y ventana horaria».
+  await page.getByRole('link', { name: `Ver pedido #${id}` }).click();
+  await page.getByRole('button', { name: 'Despachar' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Tarifa de entrega')).toHaveValue(/\d+/);
+  await expect(dialog.getByLabel('Tarifa de entrega').locator('option:checked')).toHaveText(/Cobertura MICHOKS · USD 3\.00/);
+  await expect(dialog.getByLabel('Entrega desde')).not.toHaveValue('');
+  await dialog.getByLabel('Transportista').selectOption({ index: 1 });
+  await dialog.getByLabel('Guía (opcional)').fill('GUIA-' + stamp);
+  await dialog.getByRole('button', { name: 'Despachar' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Despachado').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Marcar entregado' }).click();
+  await page.getByRole('dialog').getByLabel('Recibido por').fill('Cliente QA');
+  await page.getByRole('dialog').getByRole('button', { name: 'Marcar entregado' }).last().click();
+  await expect(page.getByText('Entregado').first()).toBeVisible();
 });
 
 test('factura sin pagar: el cliente ve el aviso y no la factura', async ({ page }) => {
