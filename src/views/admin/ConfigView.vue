@@ -4,7 +4,7 @@ import { configTables, configGroups } from '../../lib/config-tables.js';
 
 <template>
   <div class="page-head"><div><h1>Configuración</h1><p>Catálogos secundarios que alimentan los selectores. Lo que crees aquí aparece en los formularios al instante; lo desactivado se conserva en el historial.</p></div></div>
-  <div class="stack">
+  <div class="vstack gap-3">
     <section v-for="g in configGroups" :key="g.title">
       <h2 style="font-size:1.4rem">{{ g.title }}</h2>
       <div class="grid-3">

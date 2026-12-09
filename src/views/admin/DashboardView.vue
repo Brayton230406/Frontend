@@ -25,7 +25,7 @@ const cards = [
       </RouterLink>
     </div>
   </DataState>
-  <section class="card" style="margin-top:20px">
+  <section class="card card-body" style="margin-top:20px">
     <h2>Cómo se mueve el inventario con un pedido</h2>
     <ol class="timeline">
       <li v-for="p in stockPoints" :key="p.estado"><strong>{{ p.estado }}</strong> — {{ p.efecto }}</li>

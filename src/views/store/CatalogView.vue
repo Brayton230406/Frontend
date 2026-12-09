@@ -19,42 +19,42 @@ function add(product) { cart.add(product, 1); notify(`${product.name} se agregó
 <template>
   <section class="hero" aria-labelledby="hero-title">
     <img :src="assetUrl('assets/michoks-bar.jpg')" alt="" fetchpriority="high">
-    <div class="shell">
+    <div class="container">
       <p class="eyebrow" style="color:#d7ef71">Tu licorería, a un clic</p>
       <h1 id="hero-title">Elige tu próximo <em>brindis.</em></h1>
       <p>Los clásicos de siempre y tu próxima botella favorita. Consulta precio y disponibilidad real antes de pedir.</p>
       <a class="btn btn-lime" href="#catalogo">Ver el catálogo ↓</a>
     </div>
   </section>
-  <section id="catalogo" class="shell" aria-labelledby="catalog-title" style="padding-top:40px">
+  <section id="catalogo" class="container" aria-labelledby="catalog-title" style="padding-top:40px">
     <p class="eyebrow">La selección MICHOKS</p>
     <h2 id="catalog-title">Tu gusto. <em>Tu botella.</em></h2>
     <div class="catalog-tools">
       <div class="field wide" style="flex:2 1 260px">
         <label for="q">Buscar</label>
-        <input id="q" v-model="list.filters.q" class="input" type="search" placeholder="Nombre, marca o tipo…" @input="list.search()">
+        <input id="q" v-model="list.filters.q" class="form-control" type="search" placeholder="Nombre, marca o tipo…" @input="list.search()">
       </div>
       <div class="field" style="flex:1 1 160px">
         <label for="sort">Ordenar por</label>
-        <select id="sort" v-model="list.filters.sort" class="select" @change="list.apply()">
+        <select id="sort" v-model="list.filters.sort" class="form-select" @change="list.apply()">
           <option value="featured">Selección MICHOKS</option><option value="price-asc">Menor precio</option>
           <option value="price-desc">Mayor precio</option><option value="name">Nombre A–Z</option>
         </select>
       </div>
       <div class="field" style="flex:1 1 160px">
         <label for="budget">Presupuesto</label>
-        <select id="budget" v-model="list.filters.budget" class="select" @change="list.apply()">
+        <select id="budget" v-model="list.filters.budget" class="form-select" @change="list.apply()">
           <option value="">Todos los precios</option><option value="20">Hasta $20</option><option value="40">Hasta $40</option><option value="70">Hasta $70</option>
         </select>
       </div>
       <div class="chips" role="group" aria-label="Filtrar por categoría" style="flex-basis:100%">
         <button class="chip" type="button" :aria-pressed="!list.filters.category" @click="pick('')">Todas</button>
         <button v-for="c in categories.data.value" :key="c.name" class="chip" type="button" :aria-pressed="list.filters.category === c.name" @click="pick(c.name)">
-          {{ c.name }} <span class="muted">({{ c.count }})</span>
+          {{ c.name }} <span class="text-body-secondary">({{ c.count }})</span>
         </button>
       </div>
     </div>
-    <p class="muted" role="status">{{ list.loading.value ? 'Cargando catálogo…' : `${list.total.value} productos` }}</p>
+    <p class="text-body-secondary" role="status">{{ list.loading.value ? 'Cargando catálogo…' : `${list.total.value} productos` }}</p>
     <DataState
       :loading="list.loading.value" :error="list.error.value" :empty="!list.data.value?.length" :rows="6"
       empty-title="No encontramos esa botella." empty-text="Prueba otra palabra o quita los filtros." @retry="list.retry()"

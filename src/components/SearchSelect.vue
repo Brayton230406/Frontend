@@ -47,14 +47,14 @@ function onBlur() { setTimeout(() => { open.value = false; query.value = selecte
 <template>
   <div class="combo" style="position:relative">
     <input
-      :id="id" v-model="query" class="input" type="text" role="combobox" autocomplete="off"
+      :id="id" v-model="query" class="form-control" type="text" role="combobox" autocomplete="off"
       :aria-expanded="open" :aria-controls="id + '-list'" aria-autocomplete="list"
       :aria-activedescendant="open && matches[active] ? id + '-opt-' + active : undefined"
       :aria-invalid="invalid ? 'true' : 'false'" :aria-describedby="describedby" :placeholder="placeholder" :disabled="disabled"
       @focus="open = true" @input="onInput" @keydown="onKey" @blur="onBlur"
     >
     <ul v-show="open" :id="id + '-list'" role="listbox" class="combo-list">
-      <li v-if="!matches.length" class="muted" role="option" aria-disabled="true">Sin coincidencias</li>
+      <li v-if="!matches.length" class="text-body-secondary" role="option" aria-disabled="true">Sin coincidencias</li>
       <li
         v-for="(o, i) in matches" :id="id + '-opt-' + i" :key="o.value" role="option"
         :aria-selected="String(o.value) === String(modelValue)" :class="{ active: i === active }"

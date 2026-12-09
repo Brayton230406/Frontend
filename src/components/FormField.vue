@@ -8,9 +8,9 @@ const attrs = computed(() => ({ id: props.id, 'aria-describedby': describedby.va
 
 <template>
   <div class="field">
-    <label :for="id">{{ label }} <span v-if="required" class="req" aria-hidden="true">*</span></label>
+    <label class="form-label mb-0" :for="id">{{ label }} <span v-if="required" class="req" aria-hidden="true">*</span></label>
     <slot :attrs="attrs" />
-    <span v-if="hint" :id="id + '-hint'" class="hint">{{ hint }}</span>
-    <span v-if="error" :id="id + '-error'" class="field-error">{{ error }}</span>
+    <span v-if="hint" :id="id + '-hint'" class="form-text hint">{{ hint }}</span>
+    <span v-if="error" :id="id + '-error'" class="invalid-feedback field-error">{{ error }}</span>
   </div>
 </template>

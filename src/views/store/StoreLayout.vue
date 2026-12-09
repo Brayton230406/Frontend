@@ -29,9 +29,9 @@ async function logout() {
       <p class="eyebrow" style="color:#d7dfcb">Bienvenido a MICHOKS</p>
       <h1 id="age-title">¿Tienes 18 años o más?</h1>
       <p>Nuestro catálogo de licores está dirigido exclusivamente a personas adultas.</p>
-      <div class="row">
+      <div class="d-flex flex-wrap align-items-center gap-2">
         <button class="btn btn-lime" type="button" autofocus @click="accept">Sí, tengo 18 años o más</button>
-        <a class="btn" style="background:transparent;color:#f7f7ef" href="https://www.vita.com.ec/">No, soy menor de edad</a>
+        <a class="btn btn-outline-secondary" style="background:transparent;color:#f7f7ef" href="https://www.vita.com.ec/">No, soy menor de edad</a>
       </div>
     </div>
   </section>
@@ -39,7 +39,7 @@ async function logout() {
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
     <div class="notice-bar">BUENAS BOTELLAS. BUENOS MOMENTOS · DISFRUTA CON RESPONSABILIDAD · +18</div>
     <header class="site-header">
-      <div class="shell">
+      <div class="container">
         <RouterLink class="brand" to="/" aria-label="MICHOKS, ir al catálogo">
           <img :src="assetUrl('assets/michoks-logo.svg')" alt="" width="46" height="46">
           <span><b>MICHOKS</b><small>LICORERÍA · BUENOS MOMENTOS</small></span>
@@ -59,7 +59,7 @@ async function logout() {
       <RouterView />
     </main>
     <footer class="site-footer">
-      <div class="shell spread">
+      <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
         <span>MICHOKS · Licorería. Venta exclusiva a mayores de 18 años.</span>
         <span>Precios en USD con IVA. La disponibilidad se confirma al registrar el pedido.</span>
       </div>

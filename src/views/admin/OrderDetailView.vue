@@ -19,38 +19,38 @@ async function done(r) { action.value = null; notify(`Pedido #${r.id_pedido}: ${
 </script>
 
 <template>
-  <nav class="breadcrumb" aria-label="Ruta"><RouterLink to="/admin/pedidos">Pedidos</RouterLink> / #{{ route.params.id }}</nav>
+  <nav aria-label="Ruta"><ol class="breadcrumb"><li class="breadcrumb-item"><RouterLink to="/admin/pedidos">Pedidos</RouterLink></li><li class="breadcrumb-item active" aria-current="page">#{{ route.params.id }}</li></ol></nav>
   <DataState :loading="order.loading.value" :error="order.error.value" @retry="order.retry()">
     <template v-if="order.data.value">
       <div class="page-head">
         <div><h1>Pedido #{{ order.data.value.id_pedido }} <StatusBadge :tone="orderTone(order.data.value.estado)" :label="order.data.value.estado" /></h1>
           <p>{{ order.data.value.cliente }} · {{ order.data.value.cliente_correo }} · {{ formatDateTime(order.data.value.fecha) }} · {{ order.data.value.modalidad_entrega }}</p></div>
-        <div class="row">
+        <div class="d-flex flex-wrap align-items-center gap-2">
           <button v-for="a in order.data.value.acciones" :key="a.destino" class="btn" :class="a.destino === 'Anulado' ? 'btn-danger' : 'btn-primary'" type="button" @click="action = a">{{ actionCopy[a.destino]?.label || a.accion }}</button>
-          <span v-if="!order.data.value.acciones.length" class="muted">Estado final: no hay acciones disponibles.</span>
+          <span v-if="!order.data.value.acciones.length" class="text-body-secondary">Estado final: no hay acciones disponibles.</span>
         </div>
       </div>
       <div class="grid-2" style="align-items:start">
-        <section class="card">
+        <section class="card card-body">
           <h2>Productos y lotes reservados</h2>
           <div v-for="d in order.data.value.detalles" :key="d.id_detalle_pedido" style="border-bottom:1px solid var(--edge);padding:8px 0">
-            <div class="spread"><strong>{{ formatNumber(d.cantidad) }} × {{ d.nombre }}</strong><span>{{ formatMoney(d.cantidad * d.precio_unitario) }}</span></div>
-            <ul class="small muted" style="margin:4px 0 0">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><strong>{{ formatNumber(d.cantidad) }} × {{ d.nombre }}</strong><span>{{ formatMoney(d.cantidad * d.precio_unitario) }}</span></div>
+            <ul class="small text-body-secondary" style="margin:4px 0 0">
               <li v-for="(r, i) in d.reservas" :key="i">{{ r.producto }} · lote {{ r.lote || 'sin lote' }} (caduca {{ formatDate(r.caducidad) }}) · {{ formatNumber(r.cantidad) }} u. · {{ r.activa ? 'reservado' : 'liberado/consumido' }}</li>
               <li v-if="!d.reservas.length">Sin reservas activas.</li>
             </ul>
           </div>
           <dl class="kv" style="margin-top:12px">
-            <dt>Factura</dt><dd>{{ order.data.value.factura || '—' }} <span v-if="order.data.value.estado_factura" class="muted">({{ order.data.value.estado_factura }})</span></dd>
+            <dt>Factura</dt><dd>{{ order.data.value.factura || '—' }} <span v-if="order.data.value.estado_factura" class="text-body-secondary">({{ order.data.value.estado_factura }})</span></dd>
             <dt>Total</dt><dd>{{ formatMoney(order.data.value.total_factura || order.data.value.subtotal) }}</dd>
             <dt>Pagado</dt><dd>{{ formatMoney(order.data.value.pagado) }}</dd>
             <dt v-if="order.data.value.envio">Envío</dt><dd v-if="order.data.value.envio">{{ order.data.value.envio.transportista }} · {{ order.data.value.envio.estado }} <span v-if="order.data.value.envio.guia">· guía {{ order.data.value.envio.guia }}</span></dd>
           </dl>
         </section>
-        <section class="card">
+        <section class="card card-body">
           <h2>Historial y auditoría</h2>
           <ol class="timeline">
-            <li v-for="h in order.data.value.historial" :key="h.id_historial_pedido"><strong>{{ h.estado }}</strong> · <span class="muted small">{{ formatDateTime(h.fecha) }}</span><br><span class="small">{{ h.observacion }}</span></li>
+            <li v-for="h in order.data.value.historial" :key="h.id_historial_pedido"><strong>{{ h.estado }}</strong> · <span class="text-body-secondary small">{{ formatDateTime(h.fecha) }}</span><br><span class="small">{{ h.observacion }}</span></li>
           </ol>
           <h3 style="margin-top:16px">Quién hizo qué</h3>
           <ul class="small" style="padding-left:18px">

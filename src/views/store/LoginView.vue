@@ -25,18 +25,18 @@ async function submit() {
 </script>
 
 <template>
-  <section class="shell" style="padding:40px 0;max-width:460px">
+  <section class="container" style="padding:40px 0;max-width:460px">
     <h1>Ingresar</h1>
-    <p class="muted">Usa tu usuario o correo. Si eres administrador, entrarás al panel.</p>
-    <form ref="root" class="card stack" novalidate @submit.prevent="submit">
+    <p class="text-body-secondary">Usa tu usuario o correo. Si eres administrador, entrarás al panel.</p>
+    <form ref="root" class="card card-body vstack gap-3" novalidate @submit.prevent="submit">
       <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
       <FormField id="identifier" v-slot="{ attrs }" label="Usuario o correo" :error="form.errors.identifier" required>
-        <input v-bind="attrs" v-model="form.values.identifier" class="input" autocomplete="username" maxlength="254" autofocus>
+        <input v-bind="attrs" v-model="form.values.identifier" class="form-control" autocomplete="username" maxlength="254" autofocus>
       </FormField>
       <FormField id="password" v-slot="{ attrs }" label="Contraseña" :error="form.errors.password" required>
-        <div class="row" style="flex-wrap:nowrap">
-          <input v-bind="attrs" v-model="form.values.password" class="input" :type="show ? 'text' : 'password'" autocomplete="current-password">
-          <button class="btn btn-sm" type="button" :aria-pressed="show" @click="show = !show">{{ show ? 'Ocultar' : 'Mostrar' }}</button>
+        <div class="d-flex flex-wrap align-items-center gap-2" style="flex-wrap:nowrap">
+          <input v-bind="attrs" v-model="form.values.password" class="form-control" :type="show ? 'text' : 'password'" autocomplete="current-password">
+          <button class="btn btn-sm btn-outline-secondary" type="button" :aria-pressed="show" @click="show = !show">{{ show ? 'Ocultar' : 'Mostrar' }}</button>
         </div>
       </FormField>
       <button class="btn btn-primary" type="submit" :disabled="form.submitting.value">{{ form.submitting.value ? 'Ingresando…' : 'Ingresar' }}</button>

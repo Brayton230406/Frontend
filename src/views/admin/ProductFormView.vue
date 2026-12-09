@@ -107,7 +107,7 @@ async function save() {
 </script>
 
 <template>
-  <nav class="breadcrumb" aria-label="Ruta"><RouterLink to="/admin/productos">Productos</RouterLink> / {{ editing ? form.values.nombre || 'Editar' : 'Nuevo' }}</nav>
+  <nav aria-label="Ruta"><ol class="breadcrumb"><li class="breadcrumb-item"><RouterLink to="/admin/productos">Productos</RouterLink></li><li class="breadcrumb-item active" aria-current="page">{{ editing ? form.values.nombre || 'Editar' : 'Nuevo' }}</li></ol></nav>
   <DataState :loading="loading" :error="loadError" @retry="load">
     <div class="page-head">
       <div>
@@ -116,24 +116,24 @@ async function save() {
       </div>
     </div>
 
-    <section v-if="status" class="card" style="margin-bottom:16px" aria-labelledby="diag-title">
+    <section v-if="status" class="card card-body" style="margin-bottom:16px" aria-labelledby="diag-title">
       <h2 id="diag-title" style="font-size:1.4rem">¿Por qué {{ status.visible ? (status.comprable ? 'se vende' : 'se ve pero no se puede comprar') : 'no aparece en la tienda' }}?</h2>
       <ul class="checklist">
         <li v-if="!diagnosis(status).length" class="ok"><span class="mark" aria-hidden="true">✓</span><span>Cumple todas las condiciones: activo, publicado, con precio, presentación completa y stock vigente.</span></li>
         <li v-for="d in diagnosis(status)" :key="d.codigo" :class="d.tipo === 'falta' ? 'fail' : 'warn'">
           <span class="mark" aria-hidden="true">{{ d.tipo === 'falta' ? '✕' : '!' }}</span>
-          <span><strong>{{ d.mensaje }}</strong> <span class="muted">Cómo corregir: {{ d.accion }}</span></span>
+          <span><strong>{{ d.mensaje }}</strong> <span class="text-body-secondary">Cómo corregir: {{ d.accion }}</span></span>
         </li>
       </ul>
     </section>
 
-    <form ref="root" class="stack" novalidate @submit.prevent="save">
+    <form ref="root" class="vstack gap-3" novalidate @submit.prevent="save">
       <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
 
       <fieldset class="grid-2">
         <legend>Identificación</legend>
-        <FormField id="nombre" v-slot="{ attrs }" label="Nombre comercial" :error="form.errors.nombre" required><input v-bind="attrs" v-model="form.values.nombre" class="input" maxlength="180"></FormField>
-        <FormField id="sku" v-slot="{ attrs }" label="SKU" hint="Código interno único; se guarda en mayúsculas." :error="form.errors.sku" required><input v-bind="attrs" v-model="form.values.sku" class="input" maxlength="60" style="text-transform:uppercase"></FormField>
+        <FormField id="nombre" v-slot="{ attrs }" label="Nombre comercial" :error="form.errors.nombre" required><input v-bind="attrs" v-model="form.values.nombre" class="form-control" maxlength="180"></FormField>
+        <FormField id="sku" v-slot="{ attrs }" label="SKU" hint="Código interno único; se guarda en mayúsculas." :error="form.errors.sku" required><input v-bind="attrs" v-model="form.values.sku" class="form-control" maxlength="60" style="text-transform:uppercase"></FormField>
         <FormField id="marca" v-slot="{ attrs }" label="Marca" :error="form.errors.id_marca" required>
           <SearchSelect :id="attrs.id" v-model="form.values.id_marca" :options="opts.marcas.items.value" :invalid="!!form.errors.id_marca" :describedby="attrs['aria-describedby']" />
           <QuickCreate table="marca" label="Marca" option-name="marcas" @created="v => created('marcas', 'id_marca', v)" />
@@ -142,43 +142,43 @@ async function save() {
           <SearchSelect :id="attrs.id" v-model="form.values.id_presentacion" :options="opts.presentaciones.items.value" :invalid="!!form.errors.id_presentacion" :describedby="attrs['aria-describedby']" />
           <QuickCreate table="presentacion" label="Presentación" option-name="presentaciones" @created="v => created('presentaciones', 'id_presentacion', v)" />
         </FormField>
-        <FormField id="descripcion" v-slot="{ attrs }" label="Descripción" :error="form.errors.descripcion"><textarea v-bind="attrs" v-model="form.values.descripcion" class="textarea" maxlength="1000"></textarea></FormField>
-        <FormField id="imagen" v-slot="{ attrs }" label="Imagen" hint="URL https:// o ruta assets/products/…" :error="form.errors.imagen"><input v-bind="attrs" v-model="form.values.imagen" class="input" maxlength="500"></FormField>
+        <FormField id="descripcion" v-slot="{ attrs }" label="Descripción" :error="form.errors.descripcion"><textarea v-bind="attrs" v-model="form.values.descripcion" class="form-control" maxlength="1000"></textarea></FormField>
+        <FormField id="imagen" v-slot="{ attrs }" label="Imagen" hint="URL https:// o ruta assets/products/…" :error="form.errors.imagen"><input v-bind="attrs" v-model="form.values.imagen" class="form-control" maxlength="500"></FormField>
       </fieldset>
 
       <fieldset class="grid-2">
         <legend>Venta y publicación</legend>
         <FormField id="precio" v-slot="{ attrs }" label="Precio de venta (USD)" hint="Con IVA, hasta 2 decimales." :error="form.errors.precio_base" required>
-          <input v-bind="attrs" v-model="form.values.precio_base" class="input" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal">
+          <input v-bind="attrs" v-model="form.values.precio_base" class="form-control" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal">
         </FormField>
-        <div class="stack">
-          <label class="check"><input v-model="form.values.activo" type="checkbox"> <span><strong>Producto activo</strong><br><span class="muted small">Desactivado no se vende ni aparece en selectores nuevos; conserva su historial.</span></span></label>
-          <label class="check"><input v-model="form.values.publicado" type="checkbox"> <span><strong>Mostrar en la tienda</strong><br><span class="muted small">Requiere precio, presentación completa y, si es compuesto, componentes.</span></span></label>
+        <div class="vstack gap-3">
+          <label class="check"><input v-model="form.values.activo" class="form-check-input" type="checkbox"> <span><strong>Producto activo</strong><br><span class="text-body-secondary small">Desactivado no se vende ni aparece en selectores nuevos; conserva su historial.</span></span></label>
+          <label class="check"><input v-model="form.values.publicado" class="form-check-input" type="checkbox"> <span><strong>Mostrar en la tienda</strong><br><span class="text-body-secondary small">Requiere precio, presentación completa y, si es compuesto, componentes.</span></span></label>
         </div>
       </fieldset>
 
-      <fieldset class="stack">
+      <fieldset class="vstack gap-3">
         <legend>Categorías y política de inventario</legend>
         <div class="grid-2">
           <div class="field">
             <span id="cat-label" class="label">Categorías</span>
-            <input v-model="categoryFilter" class="input" type="search" placeholder="Filtrar categorías…" aria-label="Filtrar categorías">
+            <input v-model="categoryFilter" class="form-control" type="search" placeholder="Filtrar categorías…" aria-label="Filtrar categorías">
             <div role="group" aria-labelledby="cat-label" style="max-height:200px;overflow:auto;border:1.5px solid var(--edge);border-radius:10px;padding:8px">
-              <label v-for="c in categoryOptions" :key="c.value" class="check" style="padding:4px 0"><input v-model="form.values.categorias" type="checkbox" :value="c.value"> {{ c.label }}<span v-if="c.politica_salida" class="badge badge-info">{{ c.politica_salida }}</span></label>
+              <label v-for="c in categoryOptions" :key="c.value" class="check" style="padding:4px 0"><input v-model="form.values.categorias" class="form-check-input" type="checkbox" :value="c.value"> {{ c.label }}<span v-if="c.politica_salida" class="badge rounded-pill bg-info-subtle text-info-emphasis">{{ c.politica_salida }}</span></label>
             </div>
-            <span v-if="form.errors.categorias" class="field-error">{{ form.errors.categorias }}</span>
+            <span v-if="form.errors.categorias" class="invalid-feedback field-error">{{ form.errors.categorias }}</span>
             <QuickCreate table="categoria" label="Categoría" option-name="categorias" @created="v => created('categorias', 'categorias', v)" />
           </div>
-          <div class="stack">
+          <div class="vstack gap-3">
             <FormField id="politica" v-slot="{ attrs }" label="Política de salida" :hint="`Si la dejas heredada se usa ${inherited.politica} (${inherited.origen}).`" :error="form.errors.politica_salida">
-              <select v-bind="attrs" v-model="form.values.politica_salida" class="select">
+              <select v-bind="attrs" v-model="form.values.politica_salida" class="form-select">
                 <option value="">Heredar de la categoría ({{ inherited.politica }})</option>
                 <option value="FEFO">FEFO · primero en vencer</option>
                 <option value="FIFO">FIFO · primero en entrar</option>
               </select>
             </FormField>
             <FormField id="caducidad" v-slot="{ attrs }" label="¿Exige fecha de caducidad por lote?" :error="form.errors.requiere_caducidad">
-              <select v-bind="attrs" v-model="form.values.requiere_caducidad" class="select">
+              <select v-bind="attrs" v-model="form.values.requiere_caducidad" class="form-select">
                 <option value="">Heredar ({{ inherited.caducidad ? 'sí' : 'no' }})</option><option value="true">Sí</option><option value="false">No</option>
               </select>
             </FormField>
@@ -187,82 +187,82 @@ async function save() {
         </div>
       </fieldset>
 
-      <fieldset class="stack">
+      <fieldset class="vstack gap-3">
         <legend>Proveedores</legend>
-        <p class="muted small" style="margin:0">Proveedores reales que venden este producto y su costo por unidad mínima. Un proveedor inactivo solo puede quedar si ya estaba asociado.</p>
-        <p v-if="form.errors.proveedores" class="field-error">{{ form.errors.proveedores }}</p>
+        <p class="text-body-secondary small" style="margin:0">Proveedores reales que venden este producto y su costo por unidad mínima. Un proveedor inactivo solo puede quedar si ya estaba asociado.</p>
+        <p v-if="form.errors.proveedores" class="invalid-feedback field-error">{{ form.errors.proveedores }}</p>
         <div v-for="(p, i) in form.values.proveedores" :key="i" class="grid-3" style="align-items:end">
           <FormField :id="'prov-' + i" v-slot="{ attrs }" label="Proveedor" :error="form.errors[`proveedores.${i}.id_proveedor`]" required>
             <SearchSelect :id="attrs.id" v-model="p.id_proveedor" :options="opts.proveedores.items.value" :invalid="!!form.errors[`proveedores.${i}.id_proveedor`]" :describedby="attrs['aria-describedby']" />
           </FormField>
           <FormField :id="'costo-' + i" v-slot="{ attrs }" label="Costo unitario (USD)" :error="form.errors[`proveedores.${i}.costo`]" required>
-            <input v-bind="attrs" v-model="p.costo" class="input" type="number" min="0" step="0.01" inputmode="decimal">
+            <input v-bind="attrs" v-model="p.costo" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
           </FormField>
-          <div class="row" style="flex-wrap:nowrap;align-items:end">
+          <div class="d-flex flex-wrap align-items-center gap-2" style="flex-wrap:nowrap;align-items:end">
             <FormField :id="'codprov-' + i" v-slot="{ attrs }" label="Código del proveedor" :error="form.errors[`proveedores.${i}.codigo_proveedor`]">
-              <input v-bind="attrs" v-model="p.codigo_proveedor" class="input" maxlength="60">
+              <input v-bind="attrs" v-model="p.codigo_proveedor" class="form-control" maxlength="60">
             </FormField>
             <button class="btn btn-ghost" type="button" :aria-label="'Quitar proveedor ' + (i + 1)" @click="form.values.proveedores.splice(i, 1)">✕</button>
           </div>
         </div>
-        <div><button class="btn btn-sm" type="button" @click="addSupplier">+ Agregar proveedor</button> <RouterLink class="small" to="/admin/proveedores">Gestionar proveedores</RouterLink></div>
+        <div><button class="btn btn-sm btn-outline-secondary" type="button" @click="addSupplier">+ Agregar proveedor</button> <RouterLink class="small" to="/admin/proveedores">Gestionar proveedores</RouterLink></div>
       </fieldset>
 
-      <fieldset class="stack">
+      <fieldset class="vstack gap-3">
         <legend>Tipo de producto</legend>
-        <div class="row" role="radiogroup" aria-label="Tipo de producto">
-          <label class="check"><input v-model="form.values.tipo" type="radio" value="simple"> Simple (botella o unidad que se compra y vende)</label>
-          <label class="check"><input v-model="form.values.tipo" type="radio" value="compuesto"> Compuesto (caja surtida, six pack…)</label>
+        <div class="d-flex flex-wrap align-items-center gap-2" role="radiogroup" aria-label="Tipo de producto">
+          <label class="check"><input v-model="form.values.tipo" class="form-check-input" type="radio" value="simple"> Simple (botella o unidad que se compra y vende)</label>
+          <label class="check"><input v-model="form.values.tipo" class="form-check-input" type="radio" value="compuesto"> Compuesto (caja surtida, six pack…)</label>
         </div>
         <template v-if="form.values.tipo === 'compuesto'">
           <div class="grid-2">
-            <label class="check card" :style="form.values.modo_compuesto === 'armar_al_vender' ? 'border-color:var(--focus)' : ''"><input v-model="form.values.modo_compuesto" type="radio" value="armar_al_vender"> <span><strong>Se arma al vender</strong><br><span class="muted small">No tiene stock propio. Al pedir, se reservan los componentes; la disponibilidad la limita el componente con menos unidades. Sirve para la unidad mínima (six pack = 6 botellas).</span></span></label>
-            <label class="check card" :style="form.values.modo_compuesto === 'stock_propio' ? 'border-color:var(--focus)' : ''"><input v-model="form.values.modo_compuesto" type="radio" value="stock_propio"> <span><strong>Stock propio</strong><br><span class="muted small">Se compra lista al proveedor o se arma en tienda (Inventario → Armar): el armado descuenta componentes y suma cajas. Venderla no vuelve a descontar componentes.</span></span></label>
+            <label class="check card card-body" :style="form.values.modo_compuesto === 'armar_al_vender' ? 'border-color:var(--focus)' : ''"><input v-model="form.values.modo_compuesto" class="form-check-input" type="radio" value="armar_al_vender"> <span><strong>Se arma al vender</strong><br><span class="text-body-secondary small">No tiene stock propio. Al pedir, se reservan los componentes; la disponibilidad la limita el componente con menos unidades. Sirve para la unidad mínima (six pack = 6 botellas).</span></span></label>
+            <label class="check card card-body" :style="form.values.modo_compuesto === 'stock_propio' ? 'border-color:var(--focus)' : ''"><input v-model="form.values.modo_compuesto" class="form-check-input" type="radio" value="stock_propio"> <span><strong>Stock propio</strong><br><span class="text-body-secondary small">Se compra lista al proveedor o se arma en tienda (Inventario → Armar): el armado descuenta componentes y suma cajas. Venderla no vuelve a descontar componentes.</span></span></label>
           </div>
-          <span v-if="form.errors.modo_compuesto" class="field-error">{{ form.errors.modo_compuesto }}</span>
-          <p v-if="form.errors.componentes" class="field-error">{{ form.errors.componentes }}</p>
+          <span v-if="form.errors.modo_compuesto" class="invalid-feedback field-error">{{ form.errors.modo_compuesto }}</span>
+          <p v-if="form.errors.componentes" class="invalid-feedback field-error">{{ form.errors.componentes }}</p>
           <div v-for="(c, i) in form.values.componentes" :key="i" class="grid-3" style="align-items:end">
             <FormField :id="'comp-' + i" v-slot="{ attrs }" label="Componente" :error="form.errors[`componentes.${i}.id_componente`]" required>
               <SearchSelect :id="attrs.id" v-model="c.id_componente" :options="componentOptions" :invalid="!!form.errors[`componentes.${i}.id_componente`]" :describedby="attrs['aria-describedby']" />
             </FormField>
             <FormField :id="'compq-' + i" v-slot="{ attrs }" label="Unidades por caja" :error="form.errors[`componentes.${i}.cantidad`]" required>
-              <input v-bind="attrs" v-model.number="c.cantidad" class="input" type="number" min="1" max="1000" step="1" inputmode="numeric">
+              <input v-bind="attrs" v-model.number="c.cantidad" class="form-control" type="number" min="1" max="1000" step="1" inputmode="numeric">
             </FormField>
-            <div class="row" style="align-items:end">
-              <span v-if="detail?.componentes_detalle?.find(d => d.id_componente === c.id_componente)" class="small muted">
+            <div class="d-flex flex-wrap align-items-center gap-2" style="align-items:end">
+              <span v-if="detail?.componentes_detalle?.find(d => d.id_componente === c.id_componente)" class="small text-body-secondary">
                 Disponible: {{ formatNumber(detail.componentes_detalle.find(d => d.id_componente === c.id_componente).disponible) }} · alcanza para {{ detail.componentes_detalle.find(d => d.id_componente === c.id_componente).alcanza_para }}
               </span>
               <button class="btn btn-ghost" type="button" :aria-label="'Quitar componente ' + (i + 1)" @click="form.values.componentes.splice(i, 1)">✕</button>
             </div>
           </div>
-          <div class="row"><button class="btn btn-sm" type="button" @click="addComponent">+ Agregar componente</button>
-            <span v-if="detail?.armables !== null && detail?.armables !== undefined" class="badge badge-info">Con el stock actual se pueden armar {{ detail.armables }}</span></div>
+          <div class="d-flex flex-wrap align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary" type="button" @click="addComponent">+ Agregar componente</button>
+            <span v-if="detail?.armables !== null && detail?.armables !== undefined" class="badge rounded-pill bg-info-subtle text-info-emphasis">Con el stock actual se pueden armar {{ detail.armables }}</span></div>
         </template>
       </fieldset>
 
       <fieldset v-if="!editing" class="grid-2">
         <legend>Stock inicial (opcional)</legend>
         <FormField id="si-cant" v-slot="{ attrs }" :label="`Cantidad inicial${presentation?.simbolo ? '' : ''}`" hint="En unidades mínimas (botellas). Queda en el Kardex como Stock inicial." :error="form.errors['stock_inicial.cantidad']">
-          <input v-bind="attrs" v-model="form.values.stock_inicial.cantidad" class="input" type="number" min="0" step="1" inputmode="numeric">
+          <input v-bind="attrs" v-model="form.values.stock_inicial.cantidad" class="form-control" type="number" min="0" step="1" inputmode="numeric">
         </FormField>
         <FormField id="si-ubi" v-slot="{ attrs }" label="Ubicación" :error="form.errors['stock_inicial.id_ubicacion']" :required="Number(form.values.stock_inicial.cantidad) > 0">
-          <select v-bind="attrs" v-model="form.values.stock_inicial.id_ubicacion" class="select"><option value="">Selecciona…</option><option v-for="o in opts.ubicaciones.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+          <select v-bind="attrs" v-model="form.values.stock_inicial.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in opts.ubicaciones.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
           <QuickCreate table="ubicacion" label="Ubicación" option-name="ubicaciones" @created="setLocation" />
         </FormField>
-        <FormField id="si-lote" v-slot="{ attrs }" label="Código de lote" :error="form.errors['stock_inicial.lote.codigo_lote']"><input v-bind="attrs" v-model="form.values.stock_inicial.lote.codigo_lote" class="input" maxlength="80"></FormField>
+        <FormField id="si-lote" v-slot="{ attrs }" label="Código de lote" :error="form.errors['stock_inicial.lote.codigo_lote']"><input v-bind="attrs" v-model="form.values.stock_inicial.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
         <FormField id="si-cad" v-slot="{ attrs }" label="Fecha de caducidad" :hint="effectiveExpiry ? 'Obligatoria para este producto.' : 'Opcional.'" :error="form.errors['stock_inicial.lote.fecha_caducidad']" :required="effectiveExpiry && Number(form.values.stock_inicial.cantidad) > 0">
-          <input v-bind="attrs" v-model="form.values.stock_inicial.lote.fecha_caducidad" class="input" type="date" :min="today">
+          <input v-bind="attrs" v-model="form.values.stock_inicial.lote.fecha_caducidad" class="form-control" type="date" :min="today">
         </FormField>
       </fieldset>
 
-      <section v-if="detail?.lotes?.length" class="card">
+      <section v-if="detail?.lotes?.length" class="card card-body">
         <h2 style="font-size:1.4rem">Lotes en bodega</h2>
-        <div class="table-wrap">
-          <table class="data">
+        <div class="table-responsive table-wrap">
+          <table class="table table-hover align-middle data">
             <thead><tr><th>Lote</th><th>Ingreso</th><th>Caducidad</th><th>Ubicación</th><th class="num">Cantidad</th><th class="num">Reservado</th></tr></thead>
             <tbody>
               <tr v-for="l in detail.lotes" :key="l.id_existencia">
-                <td>{{ l.codigo_lote || 'Sin lote' }} <span v-if="l.vencido" class="badge badge-danger">Vencido</span></td>
+                <td>{{ l.codigo_lote || 'Sin lote' }} <span v-if="l.vencido" class="badge rounded-pill bg-danger-subtle text-danger-emphasis">Vencido</span></td>
                 <td>{{ formatDate(l.fecha_ingreso) }}</td><td>{{ formatDate(l.fecha_caducidad) }}</td><td>{{ l.almacen }} · {{ l.ubicacion }}</td>
                 <td class="num">{{ formatNumber(l.cantidad) }}</td><td class="num">{{ formatNumber(l.reservado) }}</td>
               </tr>
@@ -273,9 +273,9 @@ async function save() {
       </section>
 
       <div class="form-actions">
-        <RouterLink class="btn" to="/admin/productos">Cancelar</RouterLink>
+        <RouterLink class="btn btn-outline-secondary" to="/admin/productos">Cancelar</RouterLink>
         <button class="btn btn-primary" type="submit" :disabled="form.submitting.value" :aria-busy="form.submitting.value">
-          <span v-if="form.submitting.value" class="spinner" aria-hidden="true"></span>{{ form.submitting.value ? 'Guardando…' : 'Guardar producto' }}
+          <span v-if="form.submitting.value" class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ form.submitting.value ? 'Guardando…' : 'Guardar producto' }}
         </button>
       </div>
     </form>

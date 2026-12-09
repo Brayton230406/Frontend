@@ -53,35 +53,35 @@ async function submit() {
 </script>
 
 <template>
-  <div v-if="result" class="stack" role="status">
-    <p class="alert alert-ok"><strong>Ajuste #{{ result.id_ajuste }} registrado.</strong> Movimiento #{{ result.id_movimiento }} en el Kardex con fecha efectiva {{ formatDate(result.fecha_efectiva) }}.</p>
+  <div v-if="result" class="vstack gap-3" role="status">
+    <p class="alert alert-success"><strong>Ajuste #{{ result.id_ajuste }} registrado.</strong> Movimiento #{{ result.id_movimiento }} en el Kardex con fecha efectiva {{ formatDate(result.fecha_efectiva) }}.</p>
     <dl class="kv">
       <dt>Saldo del lote</dt><dd>{{ formatNumber(result.saldo_existencia) }}</dd>
       <dt>Saldo del producto</dt><dd>{{ formatNumber(result.saldo_producto) }}</dd>
       <dt v-if="result.reservas_reasignadas">Reservas reasignadas</dt><dd v-if="result.reservas_reasignadas">{{ result.reservas_reasignadas }} a otros lotes vigentes</dd>
     </dl>
-    <div class="row" style="justify-content:flex-end">
-      <RouterLink class="btn" :to="{ path: '/admin/kardex', query: { producto: product.id_producto, lote: lot?.id_lote } }">Ver en el Kardex</RouterLink>
+    <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end">
+      <RouterLink class="btn btn-outline-secondary" :to="{ path: '/admin/kardex', query: { producto: product.id_producto, lote: lot?.id_lote } }">Ver en el Kardex</RouterLink>
       <button class="btn btn-primary" type="button" @click="emit('done')">Listo</button>
     </div>
   </div>
-  <form v-else ref="root" class="stack" novalidate @submit.prevent="submit">
-    <p class="muted small" style="margin:0">{{ product.nombre }} · política {{ product.politica }}</p>
+  <form v-else ref="root" class="vstack gap-3" novalidate @submit.prevent="submit">
+    <p class="text-body-secondary small" style="margin:0">{{ product.nombre }} · política {{ product.politica }}</p>
     <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
     <div class="grid-2">
       <FormField id="adj-motivo" v-slot="{ attrs }" label="Motivo" :error="form.errors.id_motivo_ajuste" required>
-        <select v-bind="attrs" v-model="form.values.id_motivo_ajuste" class="select">
+        <select v-bind="attrs" v-model="form.values.id_motivo_ajuste" class="form-select">
           <option value="">Selecciona…</option>
           <option v-for="r in activeReasons" :key="r.value" :value="r.value">{{ r.label }} · {{ r.signo === -1 ? 'resta' : r.signo === 1 ? 'suma' : 'según conteo' }}</option>
         </select>
       </FormField>
       <FormField v-if="reason?.signo === 0" id="adj-dir" v-slot="{ attrs }" label="¿Suma o resta?" :error="form.errors.direccion" required>
-        <select v-bind="attrs" v-model="form.values.direccion" class="select"><option value="">Selecciona…</option><option value="entrada">Suma (entrada)</option><option value="salida">Resta (salida)</option></select>
+        <select v-bind="attrs" v-model="form.values.direccion" class="form-select"><option value="">Selecciona…</option><option value="entrada">Suma (entrada)</option><option value="salida">Resta (salida)</option></select>
       </FormField>
     </div>
-    <label v-if="inflow" class="check"><input v-model="newLot" type="checkbox"> Las unidades corresponden a un lote o ubicación nuevos</label>
+    <label v-if="inflow" class="check"><input v-model="newLot" class="form-check-input" type="checkbox"> Las unidades corresponden a un lote o ubicación nuevos</label>
     <FormField v-if="!newLot" id="adj-lote" v-slot="{ attrs }" label="Lote y ubicación" :error="form.errors.id_existencia" required>
-      <select v-bind="attrs" v-model="form.values.id_existencia" class="select">
+      <select v-bind="attrs" v-model="form.values.id_existencia" class="form-select">
         <option value="">Selecciona…</option>
         <option v-for="l in product.lotes" :key="l.id_existencia" :value="l.id_existencia">
           {{ l.codigo_lote || 'Sin lote' }} · {{ l.ubicacion }} · {{ formatNumber(l.cantidad) }} u. · caduca {{ formatDate(l.fecha_caducidad) }}{{ l.vencido ? ' · VENCIDO' : '' }}
@@ -90,25 +90,25 @@ async function submit() {
     </FormField>
     <div v-else class="grid-3">
       <FormField id="adj-ubi" v-slot="{ attrs }" label="Ubicación" :error="form.errors.id_ubicacion" required>
-        <select v-bind="attrs" v-model="form.values.id_ubicacion" class="select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+        <select v-bind="attrs" v-model="form.values.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
       </FormField>
-      <FormField id="adj-cod" v-slot="{ attrs }" label="Código de lote" :error="form.errors['lote.codigo_lote']" required><input v-bind="attrs" v-model="form.values.lote.codigo_lote" class="input" maxlength="80"></FormField>
-      <FormField id="adj-cad" v-slot="{ attrs }" label="Caducidad" :error="form.errors['lote.fecha_caducidad']" :required="product.requiere_caducidad"><input v-bind="attrs" v-model="form.values.lote.fecha_caducidad" class="input" type="date"></FormField>
+      <FormField id="adj-cod" v-slot="{ attrs }" label="Código de lote" :error="form.errors['lote.codigo_lote']" required><input v-bind="attrs" v-model="form.values.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
+      <FormField id="adj-cad" v-slot="{ attrs }" label="Caducidad" :error="form.errors['lote.fecha_caducidad']" :required="product.requiere_caducidad"><input v-bind="attrs" v-model="form.values.lote.fecha_caducidad" class="form-control" type="date"></FormField>
     </div>
     <p v-if="reason?.requiere_lote_vencido" class="alert alert-info small" style="margin:0">La baja por caducidad solo acepta lotes vencidos a la fecha efectiva. Si el lote tiene reservas, se reasignan a otro lote vigente según {{ product.politica }}.</p>
     <div class="grid-2">
       <FormField id="adj-cant" v-slot="{ attrs }" label="Cantidad (unidades mínimas)" :hint="lot ? `Hay ${formatNumber(lot.cantidad)} en este lote (${formatNumber(lot.reservado)} reservadas).` : ''" :error="form.errors.cantidad" required>
-        <input v-bind="attrs" v-model="form.values.cantidad" class="input" type="number" min="0.001" step="any" inputmode="decimal">
+        <input v-bind="attrs" v-model="form.values.cantidad" class="form-control" type="number" min="0.001" step="any" inputmode="decimal">
       </FormField>
       <FormField id="adj-fecha" v-slot="{ attrs }" label="Fecha efectiva" hint="Día en que ocurrió el hecho; no puede ser futura." :error="form.errors.fecha_efectiva" required>
-        <input v-bind="attrs" v-model="form.values.fecha_efectiva" class="input" type="date" :max="today" :min="lot?.fecha_ingreso || undefined">
+        <input v-bind="attrs" v-model="form.values.fecha_efectiva" class="form-control" type="date" :max="today" :min="lot?.fecha_ingreso || undefined">
       </FormField>
     </div>
     <FormField id="adj-obs" v-slot="{ attrs }" label="Observación" hint="Queda en el Kardex junto con tu usuario." :error="form.errors.observacion" required>
-      <textarea v-bind="attrs" v-model="form.values.observacion" class="textarea" maxlength="500" placeholder="Ej.: 6 botellas vencidas retiradas de la percha A1"></textarea>
+      <textarea v-bind="attrs" v-model="form.values.observacion" class="form-control" maxlength="500" placeholder="Ej.: 6 botellas vencidas retiradas de la percha A1"></textarea>
     </FormField>
-    <div class="row" style="justify-content:flex-end">
-      <button class="btn" type="button" @click="emit('cancel')">Cancelar</button>
+    <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end">
+      <button class="btn btn-outline-secondary" type="button" @click="emit('cancel')">Cancelar</button>
       <button class="btn btn-primary" type="submit" :disabled="form.submitting.value" :aria-busy="form.submitting.value">{{ form.submitting.value ? 'Registrando…' : 'Registrar ajuste' }}</button>
     </div>
   </form>

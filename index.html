@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <script>
     // Tema antes de pintar para evitar parpadeo; respeta la preferencia del sistema si no hay elección guardada.
-    try { const t = localStorage.getItem('michoks-theme'); if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch {}
+    try { const t = localStorage.getItem('michoks-theme'); if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.bsTheme = 'dark'; } } catch {}
   </script>
 </head>
 <body>

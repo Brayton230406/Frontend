@@ -91,12 +91,12 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
 
 <template>
   <div class="page-head"><div><h1>Compras</h1><p>Orden de compra al proveedor → recepción por lote → entrada con costo en el Kardex → stock disponible.</p></div></div>
-  <div class="tabs" role="tablist" aria-label="Compras">
-    <button id="tab-nueva" role="tab" type="button" :aria-selected="tab === 'nueva'" aria-controls="panel-nueva" @click="tab = 'nueva'">Registrar compra</button>
-    <button id="tab-ordenes" role="tab" type="button" :aria-selected="tab === 'ordenes'" aria-controls="panel-ordenes" @click="tab = 'ordenes'">Órdenes y recepciones</button>
+  <div class="nav nav-tabs" role="tablist" aria-label="Compras">
+    <button id="tab-nueva" class="nav-link" :class="{ active: tab === 'nueva' }" role="tab" type="button" :aria-selected="tab === 'nueva'" aria-controls="panel-nueva" @click="tab = 'nueva'">Registrar compra</button>
+    <button id="tab-ordenes" class="nav-link" :class="{ active: tab === 'ordenes' }" role="tab" type="button" :aria-selected="tab === 'ordenes'" aria-controls="panel-ordenes" @click="tab = 'ordenes'">Órdenes y recepciones</button>
   </div>
 
-  <form v-show="tab === 'nueva'" id="panel-nueva" role="tabpanel" aria-labelledby="tab-nueva" class="stack" novalidate @submit.prevent="submit">
+  <form v-show="tab === 'nueva'" id="panel-nueva" role="tabpanel" aria-labelledby="tab-nueva" class="vstack gap-3" novalidate @submit.prevent="submit">
     <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
     <fieldset class="grid-3">
       <legend>Proveedor y destino</legend>
@@ -104,55 +104,55 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
         <SearchSelect :id="attrs.id" v-model="form.values.id_proveedor" :options="suppliers.items.value.filter(s => s.activo)" :invalid="!!form.errors.id_proveedor" />
       </FormField>
       <div class="field"><span class="label">¿Qué registras?</span>
-        <label class="check"><input v-model="form.values.modo" type="radio" value="recibida"> Mercadería recibida ahora</label>
-        <label class="check"><input v-model="form.values.modo" type="radio" value="orden"> Solo la orden (se recibe después)</label>
+        <label class="check"><input v-model="form.values.modo" class="form-check-input" type="radio" value="recibida"> Mercadería recibida ahora</label>
+        <label class="check"><input v-model="form.values.modo" class="form-check-input" type="radio" value="orden"> Solo la orden (se recibe después)</label>
       </div>
       <FormField v-if="form.values.modo === 'recibida'" id="pu-ubi" v-slot="{ attrs }" label="Ubicación de destino" :error="form.errors.id_ubicacion" required>
-        <select v-bind="attrs" v-model="form.values.id_ubicacion" class="select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+        <select v-bind="attrs" v-model="form.values.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
       </FormField>
     </fieldset>
-    <fieldset class="stack">
+    <fieldset class="vstack gap-3">
       <legend>Productos</legend>
-      <div v-for="(l, i) in form.values.items" :key="i" class="card stack" style="box-shadow:none">
+      <div v-for="(l, i) in form.values.items" :key="i" class="card card-body vstack gap-3" style="box-shadow:none">
         <div class="grid-3" style="align-items:end">
           <FormField :id="'pu-p' + i" v-slot="{ attrs }" label="Producto (unidad mínima)" :error="form.errors[`items.${i}.id_producto`]" required>
             <SearchSelect :id="attrs.id" v-model="l.id_producto" :options="products.items.value.filter(p => p.activo)" :invalid="!!form.errors[`items.${i}.id_producto`]" />
           </FormField>
           <FormField :id="'pu-e' + i" v-slot="{ attrs }" label="Empaque del proveedor" hint="Six pack, jaba… se desglosa en unidades." :error="form.errors[`items.${i}.id_empaque`]">
-            <select v-bind="attrs" v-model="l.id_empaque" class="select"><option value="">Unidad suelta (1)</option><option v-for="p in packs.items.value.filter(x => x.activo)" :key="p.value" :value="p.value">{{ p.label }}</option></select>
+            <select v-bind="attrs" v-model="l.id_empaque" class="form-select"><option value="">Unidad suelta (1)</option><option v-for="p in packs.items.value.filter(x => x.activo)" :key="p.value" :value="p.value">{{ p.label }}</option></select>
           </FormField>
           <FormField :id="'pu-c' + i" v-slot="{ attrs }" label="Cantidad de empaques" :error="form.errors[`items.${i}.cantidad`]" required>
-            <input v-bind="attrs" v-model.number="l.cantidad" class="input" type="number" min="1" step="1" inputmode="numeric">
+            <input v-bind="attrs" v-model.number="l.cantidad" class="form-control" type="number" min="1" step="1" inputmode="numeric">
           </FormField>
           <FormField :id="'pu-k' + i" v-slot="{ attrs }" label="Costo por empaque (USD)" :error="form.errors[`items.${i}.costo`]" required>
-            <input v-bind="attrs" v-model="l.costo" class="input" type="number" min="0" step="0.01" inputmode="decimal">
+            <input v-bind="attrs" v-model="l.costo" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
           </FormField>
           <template v-if="form.values.modo === 'recibida'">
-            <FormField :id="'pu-l' + i" v-slot="{ attrs }" label="Lote" :error="form.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="input" maxlength="80"></FormField>
-            <FormField :id="'pu-i' + i" v-slot="{ attrs }" label="Fecha de ingreso" :error="form.errors[`items.${i}.ingreso`]" required><input v-bind="attrs" v-model="l.lote.fecha_ingreso" class="input" type="date" :max="today"></FormField>
-            <FormField :id="'pu-v' + i" v-slot="{ attrs }" label="Caducidad" hint="Obligatoria en gaseosas, cervezas y cócteles." :error="form.errors[`items.${i}.caducidad`]"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="input" type="date" :min="today"></FormField>
+            <FormField :id="'pu-l' + i" v-slot="{ attrs }" label="Lote" :error="form.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
+            <FormField :id="'pu-i' + i" v-slot="{ attrs }" label="Fecha de ingreso" :error="form.errors[`items.${i}.ingreso`]" required><input v-bind="attrs" v-model="l.lote.fecha_ingreso" class="form-control" type="date" :max="today"></FormField>
+            <FormField :id="'pu-v' + i" v-slot="{ attrs }" label="Caducidad" hint="Obligatoria en gaseosas, cervezas y cócteles." :error="form.errors[`items.${i}.caducidad`]"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
           </template>
         </div>
-        <div class="spread small"><span class="muted">Entrarán <strong>{{ formatNumber(unitsOf(l)) }}</strong> unidades a {{ formatMoney((Number(l.costo) || 0) / ((packs.items.value.find(p => p.value === l.id_empaque)?.unidades) || 1)) }} c/u.</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 small"><span class="text-body-secondary">Entrarán <strong>{{ formatNumber(unitsOf(l)) }}</strong> unidades a {{ formatMoney((Number(l.costo) || 0) / ((packs.items.value.find(p => p.value === l.id_empaque)?.unidades) || 1)) }} c/u.</span>
           <button v-if="form.values.items.length > 1" class="btn btn-sm btn-ghost" type="button" @click="form.values.items.splice(i, 1)">Quitar línea</button></div>
       </div>
-      <div class="spread"><button class="btn btn-sm" type="button" @click="form.values.items.push(line())">+ Agregar producto</button><strong>Total {{ formatMoney(total) }}</strong></div>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><button class="btn btn-sm btn-outline-secondary" type="button" @click="form.values.items.push(line())">+ Agregar producto</button><strong>Total {{ formatMoney(total) }}</strong></div>
     </fieldset>
     <div class="form-actions"><button class="btn btn-primary" type="submit" :disabled="form.submitting.value">{{ form.submitting.value ? 'Registrando…' : form.values.modo === 'orden' ? 'Registrar orden de compra' : 'Registrar compra recibida' }}</button></div>
   </form>
 
   <section v-show="tab === 'ordenes'" id="panel-ordenes" role="tabpanel" aria-labelledby="tab-ordenes">
     <form class="toolbar" role="search" @submit.prevent="list.apply()">
-      <div class="field wide"><label for="pu-q">Buscar</label><input id="pu-q" v-model="list.filters.q" class="input" type="search" placeholder="Proveedor o número" @input="list.search()"></div>
-      <div class="field"><label for="pu-st">Estado</label><select id="pu-st" v-model="list.filters.estado" class="select" @change="list.apply()"><option value="">Todos</option><option value="confirmada">Por recibir</option><option value="parcial">Parcial</option><option value="recibida">Recibida</option></select></div>
+      <div class="field wide"><label for="pu-q">Buscar</label><input id="pu-q" v-model="list.filters.q" class="form-control" type="search" placeholder="Proveedor o número" @input="list.search()"></div>
+      <div class="field"><label for="pu-st">Estado</label><select id="pu-st" v-model="list.filters.estado" class="form-select" @change="list.apply()"><option value="">Todos</option><option value="confirmada">Por recibir</option><option value="parcial">Parcial</option><option value="recibida">Recibida</option></select></div>
     </form>
     <DataState :loading="list.loading.value" :error="list.error.value" :empty="!list.data.value.length" empty-title="Sin compras." @retry="list.retry()">
-      <div class="stack">
-        <article v-for="p in list.data.value" :key="p.id_compra" class="card">
-          <div class="spread"><h3 style="margin:0">Compra #{{ p.id_compra }} · {{ p.proveedor }}</h3><div class="row"><StatusBadge :tone="stateTone(p.estado)" :label="p.estado" /><button v-if="['confirmada', 'parcial'].includes(p.estado)" class="btn btn-sm btn-primary" type="button" @click="openReceipt(p)">Recibir</button></div></div>
-          <p class="muted small">{{ formatDateTime(p.fecha) }} · total {{ formatMoney(p.total) }}</p>
-          <table class="data"><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th><th class="num">Costo unitario</th></tr></thead>
-            <tbody><tr v-for="l in p.lineas" :key="l.id_detalle_compra"><td>{{ l.producto }} <span class="muted small">{{ l.sku }}</span></td><td class="num">{{ formatNumber(l.cantidad) }}</td><td class="num">{{ formatNumber(l.recibido) }}</td><td class="num">{{ formatMoney(l.costo_unitario) }}</td></tr></tbody></table>
+      <div class="vstack gap-3">
+        <article v-for="p in list.data.value" :key="p.id_compra" class="card card-body">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><h3 style="margin:0">Compra #{{ p.id_compra }} · {{ p.proveedor }}</h3><div class="d-flex flex-wrap align-items-center gap-2"><StatusBadge :tone="stateTone(p.estado)" :label="p.estado" /><button v-if="['confirmada', 'parcial'].includes(p.estado)" class="btn btn-sm btn-primary" type="button" @click="openReceipt(p)">Recibir</button></div></div>
+          <p class="text-body-secondary small">{{ formatDateTime(p.fecha) }} · total {{ formatMoney(p.total) }}</p>
+          <table class="table table-hover align-middle data"><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th><th class="num">Costo unitario</th></tr></thead>
+            <tbody><tr v-for="l in p.lineas" :key="l.id_detalle_compra"><td>{{ l.producto }} <span class="text-body-secondary small">{{ l.sku }}</span></td><td class="num">{{ formatNumber(l.cantidad) }}</td><td class="num">{{ formatNumber(l.recibido) }}</td><td class="num">{{ formatMoney(l.costo_unitario) }}</td></tr></tbody></table>
         </article>
       </div>
       <PagerNav :page="list.page.value" :pages="list.pages.value" :total="list.total.value" label="compras" @go="list.goTo" />
@@ -160,17 +160,17 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
   </section>
 
   <ModalDialog :open="!!receiving" :title="receiving ? 'Recibir compra #' + receiving.id_compra : ''" wide @close="receiving = null">
-    <form v-if="receiving" class="stack" novalidate @submit.prevent="receive">
+    <form v-if="receiving" class="vstack gap-3" novalidate @submit.prevent="receive">
       <p v-if="receipt.formError.value" class="alert alert-danger" role="alert">{{ receipt.formError.value }}</p>
       <FormField id="rc-ubi" v-slot="{ attrs }" label="Ubicación" :error="receipt.errors.id_ubicacion" required>
-        <select v-bind="attrs" v-model="receipt.values.id_ubicacion" class="select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+        <select v-bind="attrs" v-model="receipt.values.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
       </FormField>
       <div v-for="(l, i) in receipt.values.items" :key="l.id_detalle_compra" class="grid-3" style="align-items:end;border-top:1px solid var(--edge);padding-top:8px">
-        <FormField :id="'rc-q' + i" v-slot="{ attrs }" :label="`${l.producto} · pendiente ${l.cantidad - l.recibido}`" :error="receipt.errors[`items.${i}.cantidad`]"><input v-bind="attrs" v-model.number="l.recibir" class="input" type="number" min="0" :max="l.cantidad - l.recibido" step="any"></FormField>
-        <FormField :id="'rc-l' + i" v-slot="{ attrs }" label="Lote" :error="receipt.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="input" maxlength="80"></FormField>
-        <FormField :id="'rc-v' + i" v-slot="{ attrs }" label="Caducidad" :error="receipt.errors[`items.${i}.caducidad`]" :required="l.requiere_caducidad"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="input" type="date" :min="today"></FormField>
+        <FormField :id="'rc-q' + i" v-slot="{ attrs }" :label="`${l.producto} · pendiente ${l.cantidad - l.recibido}`" :error="receipt.errors[`items.${i}.cantidad`]"><input v-bind="attrs" v-model.number="l.recibir" class="form-control" type="number" min="0" :max="l.cantidad - l.recibido" step="any"></FormField>
+        <FormField :id="'rc-l' + i" v-slot="{ attrs }" label="Lote" :error="receipt.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
+        <FormField :id="'rc-v' + i" v-slot="{ attrs }" label="Caducidad" :error="receipt.errors[`items.${i}.caducidad`]" :required="l.requiere_caducidad"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
       </div>
-      <div class="row" style="justify-content:flex-end"><button class="btn" type="button" @click="receiving = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="receipt.submitting.value">Registrar recepción</button></div>
+      <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end"><button class="btn btn-outline-secondary" type="button" @click="receiving = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="receipt.submitting.value">Registrar recepción</button></div>
     </form>
   </ModalDialog>
 </template>

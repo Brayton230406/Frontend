@@ -21,9 +21,9 @@ onBeforeUnmount(() => dialog.value?.open && dialog.value.close());
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal" :class="{ wide }" :aria-label="title" @cancel.prevent="emit('close')">
-    <div class="modal-body">
-      <div class="spread">
+  <dialog ref="dialog" class="app-dialog" :class="{ wide }" :aria-label="title" @cancel.prevent="emit('close')">
+    <div class="dialog-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <h2 style="margin:0">{{ title }}</h2>
         <button class="btn btn-ghost btn-sm modal-close" type="button" aria-label="Cerrar" @click="emit('close')">×</button>
       </div>

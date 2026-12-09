@@ -47,71 +47,71 @@ async function submit() {
 </script>
 
 <template>
-  <section class="shell" style="padding-top:32px">
-    <nav class="breadcrumb" aria-label="Ruta"><RouterLink to="/carrito">Carrito</RouterLink> / Confirmar pedido</nav>
+  <section class="container" style="padding-top:32px">
+    <nav aria-label="Ruta"><ol class="breadcrumb"><li class="breadcrumb-item"><RouterLink to="/carrito">Carrito</RouterLink></li><li class="breadcrumb-item active" aria-current="page">Confirmar pedido</li></ol></nav>
     <h1>Confirmar pedido</h1>
-    <div v-if="!cart.state.items.length" class="card state"><strong>No hay productos para pedir.</strong><RouterLink class="btn btn-primary" to="/">Ir al catálogo</RouterLink></div>
+    <div v-if="!cart.state.items.length" class="card card-body state"><strong>No hay productos para pedir.</strong><RouterLink class="btn btn-primary" to="/">Ir al catálogo</RouterLink></div>
     <form v-else ref="root" class="grid-2" style="grid-template-columns:2fr 1fr;align-items:start" novalidate @submit.prevent="submit">
-      <div class="stack">
+      <div class="vstack gap-3">
         <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
-        <fieldset class="stack">
+        <fieldset class="vstack gap-3">
           <legend>Entrega</legend>
-          <div class="row" role="radiogroup" aria-label="Modalidad de entrega">
-            <label class="check"><input v-model="form.values.modalidad_entrega" type="radio" value="retiro"> Retiro en tienda</label>
-            <label class="check"><input v-model="form.values.modalidad_entrega" type="radio" value="delivery"> Entrega a domicilio (USD 3,00)</label>
+          <div class="d-flex flex-wrap align-items-center gap-2" role="radiogroup" aria-label="Modalidad de entrega">
+            <label class="check"><input v-model="form.values.modalidad_entrega" class="form-check-input" type="radio" value="retiro"> Retiro en tienda</label>
+            <label class="check"><input v-model="form.values.modalidad_entrega" class="form-check-input" type="radio" value="delivery"> Entrega a domicilio (USD 3,00)</label>
           </div>
           <FormField v-if="form.values.modalidad_entrega === 'retiro'" id="sucursal" v-slot="{ attrs }" label="Sucursal de retiro" :error="form.errors.sucursal" required>
-            <select v-bind="attrs" v-model="form.values.sucursal" class="select">
+            <select v-bind="attrs" v-model="form.values.sucursal" class="form-select">
               <option value="">Elige una sucursal…</option>
               <option v-for="b in branches.data.value" :key="b.id_almacen" :value="String(b.id_almacen)">{{ b.nombre }} · {{ b.direccion }}</option>
             </select>
           </FormField>
           <template v-else>
             <FormField id="direccion" v-slot="{ attrs }" label="Dirección de entrega" hint="Calle principal, número, calle secundaria y referencia." :error="form.errors.direccion" required>
-              <input v-bind="attrs" v-model="form.values.direccion" class="input" autocomplete="street-address" maxlength="300">
+              <input v-bind="attrs" v-model="form.values.direccion" class="form-control" autocomplete="street-address" maxlength="300">
             </FormField>
             <FormField id="ciudad" v-slot="{ attrs }" label="Ciudad" :error="form.errors.ciudad" required>
-              <input v-bind="attrs" v-model="form.values.ciudad" class="input" autocomplete="address-level2" maxlength="100">
+              <input v-bind="attrs" v-model="form.values.ciudad" class="form-control" autocomplete="address-level2" maxlength="100">
             </FormField>
           </template>
         </fieldset>
         <fieldset class="grid-2">
           <legend>Facturación</legend>
           <FormField id="f-nombre" v-slot="{ attrs }" label="Nombre o razón social" :error="form.errors['facturacion.nombre']" required>
-            <input v-bind="attrs" v-model="form.values.facturacion.nombre" class="input" autocomplete="name" maxlength="180">
+            <input v-bind="attrs" v-model="form.values.facturacion.nombre" class="form-control" autocomplete="name" maxlength="180">
           </FormField>
           <FormField id="f-doc" v-slot="{ attrs }" label="Cédula o RUC" hint="10 o 13 dígitos." :error="form.errors['facturacion.documento']" required>
-            <input v-bind="attrs" v-model="form.values.facturacion.documento" class="input" inputmode="numeric" maxlength="30">
+            <input v-bind="attrs" v-model="form.values.facturacion.documento" class="form-control" inputmode="numeric" maxlength="30">
           </FormField>
           <FormField id="f-email" v-slot="{ attrs }" label="Correo para la factura" :error="form.errors['facturacion.email']" required>
-            <input v-bind="attrs" v-model="form.values.facturacion.email" class="input" type="email" autocomplete="email" maxlength="254">
+            <input v-bind="attrs" v-model="form.values.facturacion.email" class="form-control" type="email" autocomplete="email" maxlength="254">
           </FormField>
           <FormField id="f-dir" v-slot="{ attrs }" label="Dirección fiscal" :error="form.errors['facturacion.direccion']" required>
-            <input v-bind="attrs" v-model="form.values.facturacion.direccion" class="input" maxlength="300">
+            <input v-bind="attrs" v-model="form.values.facturacion.direccion" class="form-control" maxlength="300">
           </FormField>
         </fieldset>
-        <fieldset class="stack">
+        <fieldset class="vstack gap-3">
           <legend>Pago</legend>
-          <div class="row" role="radiogroup" aria-label="Medio de pago">
-            <label class="check"><input v-model="form.values.metodo_pago" type="radio" value="efectivo" :disabled="form.values.modalidad_entrega === 'delivery'"> Efectivo al retirar</label>
-            <label class="check"><input v-model="form.values.metodo_pago" type="radio" value="tarjeta"> Tarjeta (pago simulado)</label>
+          <div class="d-flex flex-wrap align-items-center gap-2" role="radiogroup" aria-label="Medio de pago">
+            <label class="check"><input v-model="form.values.metodo_pago" class="form-check-input" type="radio" value="efectivo" :disabled="form.values.modalidad_entrega === 'delivery'"> Efectivo al retirar</label>
+            <label class="check"><input v-model="form.values.metodo_pago" class="form-check-input" type="radio" value="tarjeta"> Tarjeta (pago simulado)</label>
           </div>
-          <span v-if="form.errors.metodo_pago" class="field-error">{{ form.errors.metodo_pago }}</span>
+          <span v-if="form.errors.metodo_pago" class="invalid-feedback field-error">{{ form.errors.metodo_pago }}</span>
           <FormField id="obs" v-slot="{ attrs }" label="Observación (opcional)" :error="form.errors.observacion">
-            <textarea v-bind="attrs" v-model="form.values.observacion" class="textarea" maxlength="1000"></textarea>
+            <textarea v-bind="attrs" v-model="form.values.observacion" class="form-control" maxlength="1000"></textarea>
           </FormField>
         </fieldset>
       </div>
-      <aside class="card stack" aria-labelledby="resumen">
+      <aside class="card card-body vstack gap-3" aria-labelledby="resumen">
         <h2 id="resumen">Resumen</h2>
-        <ul class="stack" style="list-style:none;padding:0;margin:0">
-          <li v-for="i in cart.state.items" :key="i.id" class="spread small"><span>{{ i.qty }} × {{ i.name }}</span><span>{{ formatMoney(i.price * i.qty) }}</span></li>
+        <ul class="vstack gap-3" style="list-style:none;padding:0;margin:0">
+          <li v-for="i in cart.state.items" :key="i.id" class="d-flex flex-wrap align-items-center justify-content-between gap-3 small"><span>{{ i.qty }} × {{ i.name }}</span><span>{{ formatMoney(i.price * i.qty) }}</span></li>
         </ul>
-        <div class="spread"><span>Subtotal</span><strong>{{ formatMoney(cart.totals.value.subtotal) }}</strong></div>
-        <div class="spread"><span>Entrega</span><span>{{ formatMoney(shipping) }}</span></div>
-        <p class="muted small">El IVA (15 %) se agrega en la factura.</p>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><span>Subtotal</span><strong>{{ formatMoney(cart.totals.value.subtotal) }}</strong></div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><span>Entrega</span><span>{{ formatMoney(shipping) }}</span></div>
+        <p class="text-body-secondary small">El IVA (15 %) se agrega en la factura.</p>
         <button class="btn btn-primary" type="submit" :disabled="form.submitting.value" :aria-busy="form.submitting.value">
-          <span v-if="form.submitting.value" class="spinner" aria-hidden="true"></span>{{ form.submitting.value ? 'Registrando…' : 'Registrar pedido' }}
+          <span v-if="form.submitting.value" class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ form.submitting.value ? 'Registrando…' : 'Registrar pedido' }}
         </button>
       </aside>
     </form>

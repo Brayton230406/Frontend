@@ -89,19 +89,19 @@ const active = row => !row.revocada_en && new Date(row.expiracion) > new Date();
 </script>
 
 <template>
-  <nav class="breadcrumb" aria-label="Ruta"><RouterLink to="/admin/configuracion">Configuración</RouterLink> / {{ spec?.title || 'Desconocido' }}</nav>
-  <div v-if="!spec" class="card state"><strong>Catálogo desconocido.</strong><RouterLink class="btn" to="/admin/configuracion">Volver</RouterLink></div>
+  <nav aria-label="Ruta"><ol class="breadcrumb"><li class="breadcrumb-item"><RouterLink to="/admin/configuracion">Configuración</RouterLink></li><li class="breadcrumb-item active" aria-current="page">{{ spec?.title || 'Desconocido' }}</li></ol></nav>
+  <div v-if="!spec" class="card card-body state"><strong>Catálogo desconocido.</strong><RouterLink class="btn btn-outline-secondary" to="/admin/configuracion">Volver</RouterLink></div>
   <template v-else>
     <div class="page-head">
       <div><h1>{{ spec.title }}</h1><p v-if="spec.help">{{ spec.help }}</p></div>
       <button v-if="!spec.readonly && !spec.noCreate" class="btn btn-primary" type="button" @click="open()">+ Nuevo</button>
     </div>
-    <div class="toolbar"><div class="field wide"><label for="cfg-q">Buscar en esta página</label><input id="cfg-q" v-model="query" class="input" type="search"></div></div>
+    <div class="toolbar"><div class="field wide"><label for="cfg-q">Buscar en esta página</label><input id="cfg-q" v-model="query" class="form-control" type="search"></div></div>
     <DataState :loading="rows.loading.value" :error="rows.error.value" :empty="!filtered.length" empty-title="Sin registros." @retry="rows.retry()">
-      <div class="table-wrap">
-        <table class="data responsive">
-          <caption class="sr-only">{{ spec.title }}</caption>
-          <thead><tr><th v-for="c in spec.columns" :key="c.name">{{ c.label }}</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+      <div class="table-responsive table-wrap">
+        <table class="table table-hover align-middle data responsive">
+          <caption class="visually-hidden">{{ spec.title }}</caption>
+          <thead><tr><th v-for="c in spec.columns" :key="c.name">{{ c.label }}</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>
             <tr v-for="r in filtered" :key="r[spec.key]" :class="{ 'is-muted': r.activo === false || (route.params.tabla === 'sesion' && !active(r)) }">
               <td v-for="c in spec.columns" :key="c.name" :data-label="c.label">
@@ -109,8 +109,8 @@ const active = row => !row.revocada_en && new Date(row.expiracion) > new Date();
                 <template v-else>{{ label(c, r[c.name]) }}</template>
               </td>
               <td>
-                <div class="row" style="flex-wrap:nowrap">
-                  <button v-if="!spec.readonly" class="btn btn-sm" type="button" @click="open(r)">Editar</button>
+                <div class="d-flex flex-wrap align-items-center gap-2" style="flex-wrap:nowrap">
+                  <button v-if="!spec.readonly" class="btn btn-sm btn-outline-secondary" type="button" @click="open(r)">Editar</button>
                   <button v-if="spec.source === 'generic' && !spec.readonly && !spec.noDelete" class="btn btn-sm btn-ghost" type="button" @click="remove(r)">Eliminar</button>
                   <button v-if="route.params.tabla === 'sesion' && active(r)" class="btn btn-sm btn-danger" type="button" @click="revoke(r)">Revocar</button>
                 </div>
@@ -124,18 +124,18 @@ const active = row => !row.revocada_en && new Date(row.expiracion) > new Date();
   </template>
 
   <ModalDialog :open="!!editing" :title="(editing && editing[spec?.key] ? 'Editar · ' : 'Nuevo · ') + (spec?.title || '')" @close="editing = null">
-    <form v-if="editing" class="stack" novalidate @submit.prevent="save">
+    <form v-if="editing" class="vstack gap-3" novalidate @submit.prevent="save">
       <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
       <template v-for="c in spec.columns" :key="c.name">
         <p v-if="c.readonly" class="small"><strong>{{ c.label }}:</strong> {{ label(c, editing[c.name]) }}</p>
-        <label v-else-if="c.type === 'bool'" class="check"><input v-model="form.values[c.name]" type="checkbox"> {{ c.label }}</label>
+        <label v-else-if="c.type === 'bool'" class="check"><input v-model="form.values[c.name]" class="form-check-input" type="checkbox"> {{ c.label }}</label>
         <FormField v-else :id="'cfg-' + c.name" v-slot="{ attrs }" :label="c.label" :hint="c.hint" :error="form.errors[c.name]" :required="c.required">
-          <select v-if="c.choices" v-bind="attrs" v-model="form.values[c.name]" class="select"><option v-for="[v, l] in c.choices" :key="v" :value="v">{{ l }}</option></select>
-          <select v-else-if="c.type === 'ref'" v-bind="attrs" v-model="form.values[c.name]" class="select"><option value="">Selecciona…</option><option v-for="o in refOptions(c.options)" :key="o.value" :value="o.value">{{ o.label }}</option></select>
-          <input v-else v-bind="attrs" v-model="form.values[c.name]" class="input" :type="c.type === 'number' ? 'number' : 'text'" :step="c.type === 'number' ? 'any' : undefined" :min="c.type === 'number' ? 0 : undefined">
+          <select v-if="c.choices" v-bind="attrs" v-model="form.values[c.name]" class="form-select"><option v-for="[v, l] in c.choices" :key="v" :value="v">{{ l }}</option></select>
+          <select v-else-if="c.type === 'ref'" v-bind="attrs" v-model="form.values[c.name]" class="form-select"><option value="">Selecciona…</option><option v-for="o in refOptions(c.options)" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+          <input v-else v-bind="attrs" v-model="form.values[c.name]" class="form-control" :type="c.type === 'number' ? 'number' : 'text'" :step="c.type === 'number' ? 'any' : undefined" :min="c.type === 'number' ? 0 : undefined">
         </FormField>
       </template>
-      <div class="row" style="justify-content:flex-end"><button class="btn" type="button" @click="editing = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="form.submitting.value">Guardar</button></div>
+      <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end"><button class="btn btn-outline-secondary" type="button" @click="editing = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="form.submitting.value">Guardar</button></div>
     </form>
   </ModalDialog>
 </template>

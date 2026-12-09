@@ -26,8 +26,8 @@ async function cancel() {
 </script>
 
 <template>
-  <section class="shell" style="padding-top:32px">
-    <nav class="breadcrumb" aria-label="Ruta"><RouterLink :to="{ name: 'cuenta' }">Mis pedidos</RouterLink> / Pedido #{{ route.params.id }}</nav>
+  <section class="container" style="padding-top:32px">
+    <nav aria-label="Ruta"><ol class="breadcrumb"><li class="breadcrumb-item"><RouterLink :to="{ name: 'cuenta' }">Mis pedidos</RouterLink></li><li class="breadcrumb-item active" aria-current="page">Pedido #{{ route.params.id }}</li></ol></nav>
     <DataState :loading="order.loading.value" :error="order.error.value" @retry="order.retry()">
       <template v-if="order.data.value">
         <div class="page-head">
@@ -35,10 +35,10 @@ async function cancel() {
           <button v-if="canCancel" class="btn btn-danger" type="button" :disabled="busy" @click="cancel">Cancelar pedido</button>
         </div>
         <div class="grid-2" style="align-items:start">
-          <div class="card">
+          <div class="card card-body">
             <h2>Productos</h2>
-            <ul class="stack" style="list-style:none;padding:0">
-              <li v-for="d in order.data.value.detalles" :key="d.id_detalle_pedido" class="spread"><span>{{ Number(d.cantidad) }} × {{ d.nombre }}</span><span>{{ formatMoney(d.cantidad * d.precio_unitario) }}</span></li>
+            <ul class="vstack gap-3" style="list-style:none;padding:0">
+              <li v-for="d in order.data.value.detalles" :key="d.id_detalle_pedido" class="d-flex flex-wrap align-items-center justify-content-between gap-3"><span>{{ Number(d.cantidad) }} × {{ d.nombre }}</span><span>{{ formatMoney(d.cantidad * d.precio_unitario) }}</span></li>
             </ul>
             <template v-if="order.data.value.factura">
               <h3>Factura {{ order.data.value.factura.numero }} <StatusBadge :tone="invoiceTone(order.data.value.factura.estado)" :label="order.data.value.factura.estado" /></h3>
@@ -49,10 +49,10 @@ async function cancel() {
               </dl>
             </template>
           </div>
-          <div class="card">
+          <div class="card card-body">
             <h2>Seguimiento</h2>
             <ol class="timeline">
-              <li v-for="h in order.data.value.historial" :key="h.id_historial_pedido"><strong>{{ h.estado }}</strong> · <span class="muted small">{{ formatDateTime(h.fecha) }}</span><br><span class="small">{{ h.observacion }}</span></li>
+              <li v-for="h in order.data.value.historial" :key="h.id_historial_pedido"><strong>{{ h.estado }}</strong> · <span class="text-body-secondary small">{{ formatDateTime(h.fecha) }}</span><br><span class="small">{{ h.observacion }}</span></li>
             </ol>
           </div>
         </div>

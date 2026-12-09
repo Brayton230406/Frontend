@@ -3,7 +3,9 @@ import { ref } from 'vue';
 const dark = ref(document.documentElement.dataset.theme === 'dark');
 function toggle() {
   dark.value = !dark.value;
-  document.documentElement.dataset.theme = dark.value ? 'dark' : 'light';
+  const theme = dark.value ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.bsTheme = theme; // modo de color de Bootstrap
   try { localStorage.setItem('michoks-theme', dark.value ? 'dark' : 'light'); } catch { /* preferencia solo en esta visita */ }
 }
 </script>

@@ -49,9 +49,9 @@ async function logout() { await session.logout(); notify('Cerraste sesión.'); r
     </aside>
     <div class="admin-main">
       <header class="admin-top">
-        <button class="btn btn-sm menu-toggle" type="button" aria-controls="admin-menu" :aria-expanded="open" @click="open = !open">☰ Menú</button>
+        <button class="btn btn-sm menu-toggle btn-outline-secondary" type="button" aria-controls="admin-menu" :aria-expanded="open" @click="open = !open">☰ Menú</button>
         <strong>{{ route.meta.title }}</strong>
-        <div class="row"><span class="muted small">{{ session.user.value?.nombre }} · administrador</span><ThemeToggle /><button class="btn btn-sm" type="button" @click="logout">Salir</button></div>
+        <div class="d-flex flex-wrap align-items-center gap-2"><span class="text-body-secondary small">{{ session.user.value?.nombre }} · administrador</span><ThemeToggle /><button class="btn btn-sm btn-outline-secondary" type="button" @click="logout">Salir</button></div>
       </header>
       <main id="admin-main" class="admin-content" tabindex="-1">
         <RouterView />

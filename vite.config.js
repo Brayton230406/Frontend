@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   return {
     base: env.VITE_BASE || '/',
     plugins: [vue()],
+    // Bootstrap 5.3 todavía usa @import de Sass; se silencian sus avisos de obsolescencia (no los del proyecto).
+    css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'] } } },
     server: {
       host: '127.0.0.1',
       port: 5173,

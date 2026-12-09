@@ -45,23 +45,23 @@ async function save() {
 </script>
 
 <template>
-  <button class="link-btn small" type="button" @click="open = true">+ Crear {{ label.toLowerCase() }}</button>
+  <button class="btn btn-link small" type="button" @click="open = true">+ Crear {{ label.toLowerCase() }}</button>
   <ModalDialog :open="open" :title="'Nueva ' + label.toLowerCase()" @close="open = false">
-    <form class="stack" novalidate @submit.prevent="save">
+    <form class="vstack gap-3" novalidate @submit.prevent="save">
       <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
       <FormField v-for="f in spec.fields" :id="'qc-' + table + '-' + f.name" :key="f.name" v-slot="{ attrs }" :label="f.label" :hint="f.hint" :error="form.errors[f.name]" :required="f.required">
-        <select v-if="f.options" v-bind="attrs" v-model="form.values[f.name]" class="select">
+        <select v-if="f.options" v-bind="attrs" v-model="form.values[f.name]" class="form-select">
           <option value="">Selecciona…</option>
           <option v-for="o in lists[f.options].items.value" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
-        <select v-else-if="f.choices" v-bind="attrs" v-model="form.values[f.name]" class="select">
+        <select v-else-if="f.choices" v-bind="attrs" v-model="form.values[f.name]" class="form-select">
           <option value="">Sin especificar</option>
           <option v-for="[v, l] in f.choices" :key="v" :value="v">{{ l }}</option>
         </select>
-        <input v-else v-bind="attrs" v-model="form.values[f.name]" class="input" :type="f.type || 'text'" :min="f.type === 'number' ? 0 : undefined" step="any">
+        <input v-else v-bind="attrs" v-model="form.values[f.name]" class="form-control" :type="f.type || 'text'" :min="f.type === 'number' ? 0 : undefined" step="any">
       </FormField>
-      <div class="row" style="justify-content:flex-end">
-        <button class="btn" type="button" @click="open = false">Cancelar</button>
+      <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end">
+        <button class="btn btn-outline-secondary" type="button" @click="open = false">Cancelar</button>
         <button class="btn btn-primary" type="submit" :disabled="form.submitting.value">Guardar</button>
       </div>
     </form>
