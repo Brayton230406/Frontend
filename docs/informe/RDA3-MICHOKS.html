@@ -16,6 +16,7 @@
   th, td { border: 1px solid var(--line); padding: 1.4mm 1.8mm; vertical-align: top; text-align: left; }
   th { background: #f3eee6; }
   tr { break-inside: avoid; }
+  pre { background: #f5f2ec; border: 1px solid var(--line); padding: 2.5mm; white-space: pre-wrap; break-inside: avoid; } pre code { background: none; padding: 0; }
   code { font: 8.2pt Menlo, Consolas, monospace; background: #f5f2ec; padding: 0 0.6mm; border-radius: 2px; overflow-wrap: anywhere; }
   td { overflow-wrap: anywhere; hyphens: auto; }
   table.matrix { font-size: 7.6pt; table-layout: fixed; } table.matrix code { font-size: 7pt; }
@@ -40,15 +41,16 @@
 
 <section class="cover">
   <p class="tag">Desarrollo de Plataformas · RDA 3</p>
-  <h1>MICHOKS y más<br>SPA Vue 3, inventario por lotes, Kardex, pedidos y facturas</h1>
-  <p class="tag">Informe técnico, matriz de auditoría, evidencias de prueba, guía del administrador y guion de defensa.</p>
+  <h1>MICHOKS y más<br>SPA Vue 3 + Bootstrap 5.3, inventario por lotes, Kardex, pedidos y facturas</h1>
+  <p class="tag">Informe técnico, arquitectura MVC, matriz de auditoría, evidencias de prueba y de depuración, guías de usuario, uso de IA y guion de defensa.</p>
   <table style="max-width:150mm;margin-top:8mm">
-    <tr><th>Frontend (rama)</th><td><code>Brayton230406/Frontend</code> · <code>rda3-vue-spa</code></td></tr>
-    <tr><th>Backend (rama)</th><td><code>Brayton230406/Backend</code> · <code>rda3-inventario-kardex</code></td></tr>
+    <tr><th>Frontend (ramas)</th><td><code>Brayton230406/Frontend</code> · <code>rda3-vue-spa</code> (SPA) y <code>rda3-bootstrap-mvc</code> (Bootstrap, servicios MVC, documentación)</td></tr>
+    <tr><th>Backend (ramas)</th><td><code>Brayton230406/Backend</code> · <code>rda3-inventario-kardex</code> (ya en <code>main</code>) y <code>rda3-ajustes-docs</code> (sesión de 8 h, CSP, README)</td></tr>
     <tr><th>Pull request</th><td>github.com/Brayton230406/Frontend/pull/new/rda3-vue-spa<br>Backend: rama fusionada en <code>main</code> (fast-forward <code>eee4e6a..ca641f5</code>)</td></tr>
     <tr><th>Frontend publicado</th><td>https://michoks-frontend.onrender.com (Render, sitio estático)</td></tr>
     <tr><th>API publicada</th><td>https://michoks-web.onrender.com/api/v1 (Render, servicio web)</td></tr>
-    <tr><th>Fecha</th><td>7 de diciembre de 2026 (zona America/Guayaquil)</td></tr>
+    <tr><th>Framework</th><td><strong>Vue 3</strong> (framework asignado). Bootstrap 5.3 se usa solo como hoja de estilos: sin su JavaScript ni jQuery</td></tr>
+    <tr><th>Fecha</th><td>9 de diciembre de 2026 (zona America/Guayaquil) · entrega: martes 15 de diciembre, 13:00</td></tr>
   </table>
   <p class="note">Leyenda de estado usada en todo el informe: <span class="pill ok">Verificado</span> con prueba automatizada y evidencia; <span class="pill warn">Depende de acceso</span> listo en código pero falta una acción con permisos sobre producción; <span class="pill opt">Opcional / pendiente</span> fuera del alcance obligatorio o requiere personas reales.</p>
 </section>
@@ -59,11 +61,33 @@
 
 <h2>2. Arquitectura</h2>
 <div class="arch">
-  <div><b>SPA Vue 3 (Vite)</b>vue-router 4 con rutas perezosas y guardas por sesión y rol; composables (<code>useSession</code>, <code>useForm</code>, <code>useListQuery</code>, <code>useOptions</code>, <code>useAsync</code>, <code>useCart</code>); servicio <code>api.js</code> con tiempo límite, <code>Idempotency-Key</code> y manejo de 401.</div>
-  <div><b>API REST Express 5</b>Capas rutas → controladores → repositorios. JWT (jose) con sesión revocable, roles y propiedad, helmet, CORS con lista exacta, límite de tasa, validación espejo del frontend, errores por campo y <code>requestId</code>.</div>
+  <div><b>SPA Vue 3 (Vite) + Bootstrap 5.3 (CSS)</b>vue-router 4 con rutas perezosas y guardas por sesión y rol; composables (<code>useSession</code>, <code>useForm</code>, <code>useListQuery</code>, <code>useOptions</code>, <code>useAsync</code>, <code>useCart</code>); servicios por dominio sobre <code>api.js</code> (Fetch con tiempo límite, <code>Idempotency-Key</code> y manejo de 401).</div>
+  <div><b>API REST Express 5 + Prisma</b>Capas rutas → middleware → controladores → modelos → repositorios. JWT (jose) con sesión revocable, roles y propiedad, helmet, CORS con lista exacta, límite de tasa, validación espejo del frontend, errores por campo y <code>requestId</code>.</div>
   <div><b>PostgreSQL</b>Esquema <code>michoks</code> (68 tablas originales) y extensión <code>michoks_ext</code> (políticas, empaques, motivos, lotes, documentos, transiciones, auditoría, idempotencia). Funciones <code>disponible</code>, <code>politica_salida</code>, <code>visible_en_tienda</code>, <code>requiere_caducidad</code>.</div>
 </div>
 <p>El frontend y la API se despliegan por separado en Render (verificado el 08/12/2026). La API lee <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>CORS_ORIGIN</code> y <code>INITIAL_ADMIN_PASSWORD</code> de variables de entorno. El frontend recibe <code>VITE_API_URL</code> y <code>VITE_BASE</code> al compilar. Ninguna clave vive en el repositorio. La migración RDA 3 es aditiva e idempotente (<code>CREATE … IF NOT EXISTS</code>, <code>ON CONFLICT DO NOTHING</code>) y corre en una sola transacción con bloqueo consultivo al arrancar el servicio.</p>
+
+
+<h3>2.1 Patrón MVC en ambos lados</h3>
+<table>
+  <tr><th>Capa</th><th>Frontend (Vue 3)</th><th>Backend (Express)</th></tr>
+  <tr><td><strong>Modelo</strong></td><td><code>src/services/*.service.js</code>: un servicio por dominio (auth, catálogo, carrito, pedidos, productos, proveedores, compras, inventario, pedidos y facturas del panel, configuración) sobre un único cliente HTTP; <code>src/lib</code> con reglas puras (validación espejo, FEFO/FIFO, carrito, formatos)</td><td><code>server/models</code> (operaciones del dominio) y <code>server/repositories</code> (Prisma y SQL parametrizado en transacciones); 68 modelos en <code>schema.prisma</code> y 4 migraciones</td></tr>
+  <tr><td><strong>Controlador</strong></td><td>Composables (<code>useSession</code>, <code>useForm</code>, <code>useListQuery</code>, <code>useAsync</code>…) y guardas de <code>vue-router</code></td><td><code>server/controllers</code>: validan la entrada, llaman al modelo y responden JSON con el código HTTP correcto; <code>server/routes</code> asocia URL, middleware y controlador</td></tr>
+  <tr><td><strong>Vista</strong></td><td>Componentes <code>.vue</code> en <code>src/views</code> y <code>src/components</code>, maquetados con clases de Bootstrap</td><td>Respuesta JSON uniforme <code>{status, data, meta}</code> o <code>{status:'error', error:{message, fields, requestId}}</code></td></tr>
+</table>
+<p>La separación está <strong>impuesta por ESLint</strong> en el frontend: <code>no-restricted-imports</code> impide que una vista, componente, composable o el router importe <code>services/api.js</code>. En el backend ninguna ruta ni controlador ejecuta SQL. Los diagramas y la tabla completa de endpoints están en los README de ambos repositorios.</p>
+<h3>2.2 Comunicación cliente-servidor: Fetch API y no Axios</h3>
+<p>Se eligió la <strong>Fetch API nativa</strong>, encapsulada en <code>src/services/api.js</code>. Ese único punto de salida hace lo que normalmente se le pide a Axios, sin agregar una dependencia al paquete:</p>
+<ul>
+  <li>URL base por variable de entorno (<code>VITE_API_URL</code>).</li>
+  <li>JWT en <code>Authorization</code>.</li>
+  <li>Tiempo límite de 20 s con <code>AbortSignal.timeout</code>.</li>
+  <li>Revisión explícita de <code>response.ok</code>: todo error se convierte en <code>ApiError</code> con <code>status</code>, <code>fields</code> y <code>requestId</code>.</li>
+  <li><code>Idempotency-Key</code> en las operaciones que crean documentos.</li>
+  <li>Mensaje genérico ante errores 5xx.</li>
+  <li>Aviso global cuando la sesión expira (401).</li>
+</ul>
+<p>Cumple el papel de los interceptores de Axios con menos código y lo prueban 5 pruebas unitarias con <code>fetch</code> simulado.</p>
 
 <h2>3. Matriz de auditoría de flujos por módulo</h2>
 <table class="matrix">
@@ -124,7 +148,13 @@
   <li><strong>Rutas de la tienda:</strong> catálogo, producto, carrito, checkout (cliente), ingresar, registrarse, cuenta, mi pedido, sin permiso y 404. <strong>Rutas del panel</strong> bajo <code>/admin</code> (sesión + rol administrador): Inicio, Productos, Proveedores, Inventario, Compras, Kardex, Pedidos, Facturas y Configuración. Cada vista se carga de forma perezosa, en su propio fragmento.</li>
   <li><strong>Guardas:</strong> <code>guard(to, user)</code> manda al visitante a ingresar conservando el destino, envía al cliente a «sin permiso» y evita abrir ingresar con sesión activa. El backend vuelve a autorizar cada ruta (401/403): la guarda del cliente es solo de usabilidad.</li>
   <li><strong>Estados:</strong> <code>DataState</code> cubre cargando, vacío, error con «Reintentar» y contenido. Las tablas muestran nombres de negocio, búsqueda con espera, filtros en la URL y paginación (<code>useListQuery</code>).</li>
-  <li><strong>Identidad visual:</strong> paleta vino y dorado, tipografía de la marca, temas claro y oscuro, foco visible y tablas responsivas que se vuelven tarjetas en móvil.</li>
+  <li><strong>Diseño profesional con Bootstrap 5.3 (solo CSS):</strong>
+    <ul>
+      <li>Se compila desde Sass (<code>src/styles/bootstrap.scss</code>) importando solo los módulos que la tienda usa: grid, formularios, botones, tablas, tarjetas, alertas, insignias, pestañas, migas, paginación, avisos, marcadores de carga y utilidades.</li>
+      <li>Las variables de Bootstrap se ajustaron a la identidad MICHOKS: tinta oscura con acento lima, tipografías Manrope y Barlow Condensed, botones redondeados de 44 px y temas claro y oscuro sincronizados con <code>data-bs-theme</code>.</li>
+      <li><strong>No se carga el JavaScript de Bootstrap ni jQuery.</strong> Diálogos, avisos, pestañas y menús son componentes Vue, así que toda la interacción y el estado los maneja el framework asignado.</li>
+    </ul></li>
+  <li><strong>Responsive y accesible:</strong> foco visible, tablas responsivas que se vuelven tarjetas en móvil y diálogos nativos <code>&lt;dialog&gt;</code>.</li>
 </ul>
 
 <h2>8. Productos compuestos y casos de prueba</h2>
@@ -161,9 +191,9 @@
 
 <h2 class="page">10. Seguridad</h2>
 <ul>
-  <li><strong>Autenticación:</strong> JWT firmado con <code>JWT_SECRET</code> (variable de entorno) y ligado a una fila de <code>sesion</code> revocable. Contraseñas con bcrypt y sal; mínimo 10 caracteres sin truncar. El token se guarda en <code>sessionStorage</code> y se borra al recibir un 401.</li>
+  <li><strong>Autenticación:</strong> JWT firmado con <code>JWT_SECRET</code> (variable de entorno) y ligado a una fila de <code>sesion</code> revocable. Contraseñas con bcrypt y sal; mínimo 10 caracteres sin truncar. El token y la sesión duran <strong>8 horas</strong> (<code>SESSION_HOURS</code>); el token se guarda en <code>sessionStorage</code> y se borra al recibir un 401.</li>
   <li><strong>Autorización:</strong> <code>requireAuth</code> + <code>requireRole</code> en cada ruta privada; todo <code>/admin</code> exige administrador. Propiedad: el cliente solo lee y anula sus pedidos, carrito y facturas (filtro por <code>id_cliente</code> en el servidor).</li>
-  <li><strong>CORS:</strong> lista exacta de orígenes sin comodines; un valor inválido detiene el arranque (falla cerrada). <strong>Helmet</strong> con CSP; JSON limitado a 128 kB; 300 solicitudes por minuto por IP y 30 intentos de ingreso cada 15 minutos.</li>
+  <li><strong>CORS:</strong> lista exacta de orígenes sin comodines; un valor inválido detiene el arranque (falla cerrada). <strong>Helmet</strong> con CSP <code>default-src 'none'; frame-ancestors 'none'</code> (la API solo entrega JSON; se quitó <code>'unsafe-eval'</code>); JSON limitado a 128 kB; 300 solicitudes por minuto por IP y 30 intentos de ingreso cada 15 minutos.</li>
   <li><strong>Registro sin datos sensibles:</strong> cada solicitud registra solo <code>id</code>, método, ruta y estado; los errores 5xx registran <code>requestId</code>, código y mensaje, nunca cuerpos, cabeceras, tokens ni contraseñas. El cliente recibe un <code>requestId</code> para soporte.</li>
 </ul>
 <table>
@@ -178,12 +208,12 @@
 <h2>11. Pruebas</h2>
 <table>
   <tr><th>Suite</th><th>Esperado</th><th>Real</th><th>Entorno</th><th>Evidencia</th></tr>
-  <tr><td>Backend <code>npm test</code> (node:test + PostgreSQL)</td><td>Todas pasan</td><td><strong>31/31</strong> en 7,4 s</td><td>macOS, Node 26, PostgreSQL local <code>michoks_test</code></td><td>Salida de consola; <code>server/tests/*.test.js</code></td></tr>
+  <tr><td>Backend <code>npm test</code> (node:test + PostgreSQL)</td><td>Todas pasan</td><td><strong>33/33</strong></td><td>macOS, Node 26, PostgreSQL local <code>michoks_test</code></td><td>Salida de consola; <code>server/tests/*.test.js</code></td></tr>
   <tr><td>Backend <code>npm run lint</code> (ESLint 9)</td><td>0 errores</td><td>0 errores</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
-  <tr><td>Frontend <code>npm test</code> (Vitest 3 + jsdom)</td><td>Todas pasan</td><td><strong>36/36</strong> (31 reglas + 5 componentes)</td><td>Igual</td><td><code>tests/unit/*.test.js</code></td></tr>
+  <tr><td>Frontend <code>npm test</code> (Vitest 3 + jsdom)</td><td>Todas pasan</td><td><strong>41/41</strong> (31 reglas + 5 componentes + 5 servicios con <code>fetch</code> simulado, patrón AAA)</td><td>Igual</td><td><code>tests/unit/*.test.js</code></td></tr>
   <tr><td>Frontend <code>npm run lint</code></td><td>0 errores</td><td>0 errores (ESLint encontró una validación sin conectar en AdjustmentForm, ya corregida)</td><td>Igual</td><td><code>eslint.config.js</code></td></tr>
-  <tr><td><code>npm run build</code></td><td>Compila con fragmentos por vista</td><td>Compila en ~1 s; JS principal de 112,7 kB (43,7 kB gzip); cada vista en su propio fragmento</td><td>Local y Render</td><td>Deploy del sitio estático en Render: <em>live</em> en 15 s</td></tr>
-  <tr><td>Integración y navegador (Playwright 1.65, escritorio + Pixel 7)</td><td>10 recorridos pasan</td><td><strong>10/10</strong>, 0 inestables, 11,5 s</td><td>Chromium headless, API y BD locales con datos de prueba</td><td><code>test-results/e2e.json</code>, capturas 01–09</td></tr>
+  <tr><td><code>npm run build</code></td><td>Compila con fragmentos por vista</td><td>Compila en ~2 s; JS principal de 113,4 kB (44,1 kB gzip); CSS con Bootstrap y tema de 178,9 kB (28,1 kB gzip); cada vista en su propio fragmento</td><td>Local y Render</td><td>Deploy del sitio estático en Render: <em>live</em> en 15 s</td></tr>
+  <tr><td>Integración y navegador (Playwright 1.65, escritorio + Pixel 7)</td><td>10 recorridos pasan</td><td><strong>10/10</strong>, 0 inestables, 20,8 s, repetido tras la migración a Bootstrap y la refactorización MVC</td><td>Chromium headless, API y BD locales con datos de prueba</td><td><code>test-results/e2e.json</code>, capturas 01–09</td></tr>
   <tr><td>Repetibilidad de E2E</td><td>Cada corrida parte de datos con stock</td><td>Tras varias corridas sobre la misma base local, el checkout falló por stock agotado (cada corrida reserva un six pack). Se repuso anulando los pedidos de prueba por la API (liberación de reservas verificada) y volvió a dar 10/10 en 10,9 s</td><td>Base local; en CI la base es efímera y se siembra en cada corrida</td><td>Hallazgo documentado; no es una regresión</td></tr>
   <tr><td>Accesibilidad (axe-core, WCAG A/AA)</td><td>Sin fallas graves ni críticas</td><td>Sin fallas graves ni críticas (se corrigió un contraste de 1,07 en la marca del menú)</td><td>Igual</td><td>Prueba «accesibilidad WCAG A/AA…»</td></tr>
   <tr><td>Flujo desde una base vacía (Playwright, 11 pasos en serie)</td><td>El negocio arranca sin registros y llega a una venta despachada</td><td><strong>11/11</strong> en 11,4 s, repetido tras reiniciar la base</td><td>Base local <code>michoks_flujo</code> recién creada (solo el esquema y una cuenta de administración)</td><td><code>tests/e2e/flujo-desde-cero.spec.js</code>, capturas <code>evidencias/flujo/</code></td></tr>
@@ -214,6 +244,51 @@
   <tr><td>Al crear un proveedor no se ve dónde se agregan los contactos</td><td>Paso oculto</td><td>Aviso «Después de guardarlo podrás agregar sus contactos con Editar»</td><td><span class="pill ok">Corregido</span></td></tr>
   <tr><td>El armado de la caja con stock propio no registraba costo en su lote (ARM-1)</td><td>La entrada y la venta de esa caja aparecían sin costo en el Kardex</td><td>Función <code>michoks_ext.costo_lote</code>: un lote comprado vale el promedio ponderado de sus compras; un lote armado vale lo que costaron los componentes consumidos en ese armado ÷ cajas. Si algún componente no tiene costo conocido, devuelve «sin costo» en vez de un valor incompleto. En el flujo, la caja regalo ARM-1 vale <strong>$66,00</strong> (12 botellas × $5,50)</td><td><span class="pill ok">Corregido y probado</span></td></tr>
 </table>
+
+<h3>11.2 Depuración con Chrome DevTools (evidencia real)</h3>
+<p>Las capturas son de las DevTools de Chromium conectadas a la aplicación local con la API de pruebas y datos ficticios. Se regeneran con <code>node scripts/devtools-evidence.mjs</code>.</p>
+<div class="grid">
+  <figure><img src="../evidencias/depuracion/01-network-lista.png"><figcaption>D1 · Network (Fetch/XHR): buscar «whisky» dispara solo dos peticiones a la API, de unos 100 ms cada una, iniciadas por <code>api.js</code>.</figcaption></figure>
+  <figure><img src="../evidencias/depuracion/02-network-cabeceras.png"><figcaption>D2 · Cabeceras de la respuesta: <code>X-Correlation-ID</code>, CSP, <code>nosniff</code>, límite de tasa y <code>Cache-Control: no-store</code>.</figcaption></figure>
+  <figure><img src="../evidencias/depuracion/03-console-422.png"><figcaption>D3 · Console: una paginación inválida devuelve 422 con mensaje de negocio y el mismo <code>requestId</code> que la cabecera, para buscarlo en el registro del servidor.</figcaption></figure>
+  <figure><img src="../evidencias/depuracion/06-application-localstorage.png"><figcaption>D4 · Application: en <code>localStorage</code> solo quedan preferencias (edad confirmada y tema); el JWT vive en <code>sessionStorage</code> y no se muestra.</figcaption></figure>
+</div>
+<p><strong>Caso de depuración real: título del inicio ilegible tras migrar a Bootstrap.</strong></p>
+<ul>
+  <li><strong>Síntoma.</strong> Al integrar Bootstrap, el título grande del inicio («Elige tu próximo brindis») se volvió casi invisible sobre la foto oscura (D5).</li>
+  <li><strong>Diagnóstico.</strong> En <em>Elements → Styles</em> se ve que la regla de Bootstrap para <code>h1</code> fija <code>color: var(--bs-heading-color)</code>. Esa variable se había puenteado con el color de tinta de la marca, así que anulaba el blanco que el título heredaba de la sección.</li>
+  <li><strong>Corrección.</strong> En <code>app.css</code>, <code>--bs-heading-color: inherit</code>: los títulos vuelven a heredar el color de su contenedor y el texto recupera el contraste (D6).</li>
+  <li><strong>Verificación.</strong> La prueba axe de la suite E2E (WCAG A/AA) quedó sin fallas graves.</li>
+</ul>
+<div class="grid">
+  <figure><img src="../evidencias/depuracion/04-elements-antes.png"><figcaption>D5 · Antes: <code>--bs-heading-color</code> con el color de tinta; el título casi no se lee.</figcaption></figure>
+  <figure><img src="../evidencias/depuracion/05-elements-despues.png"><figcaption>D6 · Después: la variable hereda el color y el título vuelve a ser blanco.</figcaption></figure>
+</div>
+<p>Otros dos hallazgos depurados en esta etapa:</p>
+<ul>
+  <li><strong>Clases en conflicto.</strong> Las clases <code>.modal</code> y <code>.toast</code> de Bootstrap ocultaban el diálogo nativo y los avisos, porque Bootstrap espera su propio JavaScript para mostrarlos. Se renombró el diálogo (<code>app-dialog</code>) y los avisos usan <code>toast show</code>, controlados por Vue.</li>
+  <li><strong>Stock agotado en la base local.</strong> Una prueba E2E de checkout que expiraba se depuró en <em>Network</em>: la API respondía 409 «stock insuficiente» porque corridas anteriores habían reservado todo el stock local. Era un problema de los datos de prueba y no del código: se repuso stock en la base de pruebas y la suite volvió a 10/10.</li>
+</ul>
+
+<h3>11.3 Refactorización: antes y después</h3>
+<table>
+  <tr><th>Aspecto</th><th>Antes</th><th>Después</th></tr>
+  <tr><td>Acceso a la API desde la interfaz</td><td>49 llamadas <code>api.get/post(...)</code> con URLs escritas dentro de 24 vistas, componentes y composables</td><td>0: cada vista llama a una función con nombre de negocio de <code>src/services/*.service.js</code>. ESLint bloquea volver a importar <code>api.js</code></td></tr>
+  <tr><td>Desempaquetado de la respuesta</td><td><code>(await api.post(...)).data</code> repetido en cada formulario</td><td>Los servicios devuelven <code>data</code> (o <code>{data, meta}</code> en listados paginados). La refactorización reveló un doble <code>.data</code> en Compras, que se corrigió</td></tr>
+  <tr><td>Estilos</td><td>Hoja propia de 258 líneas con clases ad hoc (sin framework CSS) (<code>shell</code>, <code>stack</code>, <code>badge-ok</code>…)</td><td>Bootstrap 5.3 con el tema de la marca: 38 componentes y vistas migrados a clases estándar (<code>container</code>, <code>form-control</code>, <code>table</code>, <code>alert</code>, <code>badge</code>, <code>breadcrumb</code>, <code>nav-tabs</code>…), más un mapeo de tonos en <code>src/lib/ui.js</code></td></tr>
+  <tr><td>Backend</td><td>Sesión de 24 h, CSP con <code>'unsafe-eval'</code> heredada de cuando la API servía páginas, <code>/salud/ip</code> fuera del formato estándar y <code>vue</code> como dependencia sin uso</td><td>Sesión de 8 h configurable, CSP <code>default-src 'none'</code>, respuesta <code>{status, data}</code> uniforme y dependencia eliminada. Se agregaron pruebas de las cabeceras y de la vida del JWT</td></tr>
+</table>
+<pre class="small"><code>// Antes (PurchasesView.vue)
+import { api } from '../../services/api.js';
+const list = useListQuery(params => api.get('/admin/compras', params), { … });
+const r = await form.submit(async () => (await api.post('/admin/operaciones/compra-recibida', body)).data);
+
+// Después
+import { listPurchases, registerPurchase } from '../../services/purchases.service.js';
+const list = useListQuery(listPurchases, { … });
+const r = await form.submit(() => registerPurchase(body));</code></pre>
+<p>Cada paso de la refactorización se validó con lint, 41 pruebas unitarias, build y los 10 recorridos E2E, con el mismo comportamiento antes y después.</p>
+
 <h2>12. Rendimiento antes y después (criterio de 3000 ms)</h2>
 <p>Métrica: tiempo desde la navegación hasta que el primer producto del catálogo es visible (<code>scripts/perf-compare.mjs</code>, 6 cargas por sitio, Chromium 1366×800; primera carga sin caché y mediana de las 5 siguientes). Las <strong>dos versiones están publicadas y usan la misma API de Render</strong>, así que la comparación es directa.</p>
 <table>
@@ -315,8 +390,62 @@
 <h3>Configuración</h3>
 <p>Parametriza políticas por categoría, empaques, motivos de ajuste, marcas, presentaciones, ubicaciones y unidades. Para no romper el historial, <strong>desactiva</strong> en lugar de eliminar. Las sesiones solo se pueden revocar.</p>
 
+
+<h3>15.1 Guía del cliente</h3>
+<ol>
+  <li><strong>Entrar a la tienda.</strong> Abre https://michoks-frontend.onrender.com y confirma que tienes 18 años o más. La primera visita del día puede tardar unos segundos mientras el servidor despierta.</li>
+  <li><strong>Buscar.</strong> Escribe en el buscador o filtra por categoría y orden. Cada tarjeta muestra el precio y si hay stock. «Ver detalle» abre la ficha del producto.</li>
+  <li><strong>Armar el carrito.</strong> Pulsa «Agregar». En <strong>Carrito</strong> cambia cantidades (nunca más de lo disponible) o quita productos. El total se recalcula al instante.</li>
+  <li><strong>Crear cuenta o ingresar.</strong> «Ingresar» → «Crear cuenta» con nombre, correo, usuario y una contraseña de al menos 10 caracteres. Si algún dato está mal, el aviso aparece junto al campo y lo ya escrito se conserva.</li>
+  <li><strong>Confirmar el pedido.</strong> En el carrito → «Confirmar pedido» → elige la sucursal de retiro y completa los datos de facturación → «Confirmar». Puedes hacer doble clic sin miedo: se registra un solo pedido y los productos quedan reservados para ti.</li>
+  <li><strong>Seguir o cancelar.</strong> «Mis pedidos» muestra el estado (pendiente, pagado, despachado, entregado). Mientras no se despache, «Cancelar pedido» libera la reserva.</li>
+  <li><strong>Cerrar sesión.</strong> Usa «Salir». Por seguridad, la sesión vence sola a las 8 horas o al cerrar la pestaña.</li>
+</ol>
+<p class="note">Botón de tema claro u oscuro en la cabecera; la tienda funciona en el celular y con teclado («Saltar al contenido»).</p>
+
 <h2>16. Reflexión</h2>
 <p>El mayor aprendizaje fue que la usabilidad del panel depende de que el servidor explique sus decisiones. Un producto «que no aparece» deja de ser un misterio cuando el diagnóstico dice qué falta y cómo resolverlo. También comprobamos que las pruebas de navegador encuentran problemas reales que las unitarias no ven: el nombre comercial de la caja Zhumir revelaba al cliente cómo se arma, la marca del menú tenía un contraste insuficiente y una validación del formulario de ajuste no estaba conectada. Modelar en unidad mínima con empaques parametrizados resolvió el ejemplo de la media jaba sin casos especiales. Separar FEFO y FIFO por categoría, con excepción por producto, refleja cómo trabaja una licorería. Queda pendiente medir con personas reales y decidir el plan de Render para eliminar el arranque en frío.</p>
+
+
+<h3>16.1 Uso de inteligencia artificial</h3>
+<p>Se usó un asistente de IA (Claude, mediante Claude Code) como apoyo de programación. Lo declaramos tal como fue.</p>
+<ul>
+  <li><strong>Qué se hizo con IA:</strong>
+    <ul>
+      <li>Auditoría del proyecto contra el enunciado y la rúbrica.</li>
+      <li>Borradores de la migración a Bootstrap y de la capa de servicios MVC.</li>
+      <li>Pruebas unitarias y E2E.</li>
+      <li>Redacción de los README y de este informe.</li>
+      <li>Scripts de evidencia (capturas, DevTools, rendimiento).</li>
+    </ul></li>
+  <li><strong>Qué decidió el equipo:</strong>
+    <ul>
+      <li>Mantener Vue 3 como único framework y usar Bootstrap solo como CSS.</li>
+      <li>Las reglas del negocio: unidad mínima, empaques, FEFO o FIFO por categoría, Kardex sin edición.</li>
+      <li>Qué se publica en producción y cuándo.</li>
+    </ul></li>
+  <li><strong>Cómo se verificó:</strong>
+    <ul>
+      <li>Ningún cambio se aceptó sin pasar lint, pruebas unitarias, build y E2E.</li>
+      <li>Se revisaron visualmente las capturas.</li>
+      <li>Producción solo se verificó en modo lectura.</li>
+    </ul></li>
+  <li><strong>Errores de la IA detectados por las pruebas o la revisión:</strong>
+    <ul>
+      <li>Un doble desempaquetado <code>.data</code> en Compras.</li>
+      <li>Reglas de cuadrícula borradas por accidente al migrar estilos.</li>
+      <li>El título ilegible del caso 11.2.</li>
+      <li>Un nombre de función duplicado en Proveedores.</li>
+    </ul>
+    Todos se corrigieron antes de entregar.</li>
+  <li><strong>Límites respetados:</strong>
+    <ul>
+      <li>Sin contraseñas ni claves en el repositorio, las capturas o los registros (todo va en variables de entorno).</li>
+      <li>Cuentas y datos de prueba ficticios.</li>
+      <li>Sin pedidos, ajustes ni facturas de prueba en producción.</li>
+      <li>Trabajo en ramas separadas, con fusión aprobada por el equipo.</li>
+    </ul></li>
+</ul>
 
 <h2>17. Guion de defensa oral (≈ 8 minutos) y flujo final de demostración</h2>
 <ol class="script">
@@ -329,29 +458,41 @@
   <li><strong>Tarea 3 (45 s).</strong> Encontrar el movimiento en el Kardex con filtros y corregirlo con un movimiento compensatorio.</li>
   <li><strong>Compuestos y cliente (1 min).</strong> Caja Zhumir x12: la disponibilidad la limita el sabor escaso. Vista del cliente: una sola unidad, sin componentes ni costos (también en la respuesta de la API).</li>
   <li><strong>Pedido (45 s).</strong> Checkout idempotente → reserva por lote; despachar → salida; anular → liberación; anular factura → nota de crédito.</li>
-  <li><strong>Cierre (30 s).</strong> Pruebas: 31 backend, 36 Vitest, 10 Playwright y axe, más el flujo desde cero (11 pasos). Despliegue verificado desde la URL publicada. Hallazgo de producción: el Resumen tardaba 3,2 s y se corrigió a 173 ms. Pendientes honestos: evaluación con usuarios, regla de reescritura y arranque en frío.</li>
+  <li><strong>Cierre (30 s).</strong> Pruebas: 33 backend, 41 Vitest, 10 Playwright y axe, más el flujo desde cero (11 pasos). Despliegue verificado desde la URL publicada. Hallazgo de producción: el Resumen tardaba 3,2 s y se corrigió a 173 ms. Pendientes honestos: evaluación con usuarios, regla de reescritura y arranque en frío.</li>
 </ol>
 <p><strong>Preguntas probables:</strong> ¿por qué no editar el Kardex? (trazabilidad: solo movimientos compensatorios) · ¿qué pasa si dos administradores despachan a la vez? (bloqueo <code>FOR UPDATE</code> y transición validada: el segundo recibe 409) · ¿cómo se evita el doble pedido? (<code>Idempotency-Key</code> guardada con el resultado).</p>
 
 <h2 class="page">18. Matriz RDA 3 · clases 12 a 16</h2>
-<p class="small">Los temas de cada clase se agrupan según los requisitos del enunciado de RDA 3.</p>
+<p class="small">Organizada según los contenidos del enunciado: 12 seguridad, 13 integración, 14 pruebas y optimización, 15 despliegue y monitoreo, 16 proyecto final.</p>
 <table>
-  <tr><th style="width:8%">Clase</th><th style="width:30%">Resultado esperado</th><th style="width:44%">Evidencia</th><th style="width:18%">Estado</th></tr>
-  <tr><td>12</td><td>SPA Vue 3: componentes, router, rutas perezosas, composables, identidad visual</td><td><code>src/router</code>, <code>src/composables</code>, <code>src/components</code>; build con un fragmento por vista; capturas 01, 08, 09</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>12</td><td>Guardas por sesión y rol, con autorización también en el backend</td><td>Vitest «guardas de ruta», E2E «rutas protegidas», rda3 401/403</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>13</td><td>Formularios completos, selectores desde la API, históricos inactivos y validación en 3 capas</td><td>Matriz §3, §5; rda3 «selectores…»; Vitest «selectores con históricos»; captura 03</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>13</td><td>HCI: principios por pantalla y prueba de 3 tareas</td><td>§9; <code>test-results/hci-timings.json</code></td><td><span class="pill ok">Automatizado</span> · <span class="pill opt">Usuarios pendientes</span></td></tr>
-  <tr><td>14</td><td>CRUD de productos con presentación y proveedores reales; compuestos</td><td>E2E Tarea 1; rda3 «CRUD…» y «compuestos: caja Zhumir…»</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>14</td><td>Lotes, caducidad, FEFO/FIFO, Kardex con filtros y correcciones trazables</td><td>rda3 FEFO/FIFO, baja por caducidad, corrección compensatoria; capturas 04–06</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>14</td><td>Pedidos y facturas: estados, reserva, salida, liberación, idempotencia y anulación</td><td>§6; rda3 pedidos, cancelación y facturas; E2E checkout idempotente</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>15</td><td>Seguridad: JWT, roles, propiedad, CORS, validación, variables de entorno, OWASP y registro sin datos sensibles</td><td>§10 con 5 riesgos OWASP y su evidencia</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>15</td><td>Vitest, ESLint, build, integración y navegador; rendimiento antes/después</td><td>§11, §12</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>16</td><td>Frontend desplegado en Render, Vercel o Netlify</td><td>https://michoks-frontend.onrender.com responde 200</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>16</td><td>API RDA 3 en Render y verificación desde la URL publicada</td><td>§13: deploy <code>ca641f5</code> en vivo, 15/15 verificaciones de solo lectura (regla de reescritura agregada); captura 10–11</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>16</td><td>Recorrido del panel administrativo en producción</td><td>§13.1: 9 secciones recorridas en lectura, capturas 12–16; el Resumen bajó de ~3,2 s a 173 ms en producción</td><td><span class="pill ok">Verificado</span></td></tr>
-  <tr><td>16</td><td>Commits progresivos y enlaces de rama/PR</td><td>Frontend: commits progresivos en <code>rda3-vue-spa</code>; Backend: 7 commits en <code>rda3-inventario-kardex</code>, ya fusionados en <code>main</code></td><td><span class="pill ok">Ramas</span> · <span class="pill warn">PR por abrir</span></td></tr>
-  <tr><td>16</td><td>Google Maps para la dirección de entrega</td><td>La dirección manual se mantiene y funciona; el mapa no se integró</td><td><span class="pill opt">Opcional · pendiente</span></td></tr>
-  <tr><td>16</td><td>Revisión del proyecto de otro grupo</td><td>No se recibió el enlace</td><td><span class="pill opt">Pendiente del enlace</span></td></tr>
+  <tr><th style="width:14%">Clase</th><th style="width:30%">Resultado esperado</th><th style="width:38%">Evidencia</th><th style="width:18%">Estado</th></tr>
+  <tr><td>12 · Seguridad</td><td>Autenticación JWT con bcrypt y sesión revocable de 8 h</td><td>§10; backend «vida del token ≤ 8 h», «JWT alterado → 401»; README backend</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>12 · Seguridad</td><td>Autorización por rol y por propietario (401/403), con guardas en el cliente</td><td>Vitest «guardas de ruta»; E2E «rutas protegidas»; rda3 401/403</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>12 · Seguridad</td><td>Validación en cliente y servidor con errores por campo (422) y duplicados (409)</td><td>§5; captura 03; rda3 «CRUD…»; Vitest reglas espejo</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>12 · Seguridad</td><td>OWASP Top 10, CORS exacto, helmet/CSP, límite de tasa y secretos en variables de entorno</td><td>§10 (tabla OWASP); <code>.env.example</code> en ambos repos; prueba de cabeceras CSP</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>API REST con CRUD completo, JSON uniforme y códigos HTTP correctos</td><td>README backend: tabla de endpoints y códigos; <code>server/pruebas.http</code></td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>Prisma: 68 modelos, consultas y migraciones (y SQL transaccional donde hay bloqueos)</td><td><code>schema.prisma</code>, 4 migraciones, CI con <code>db:check</code></td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>Arquitectura MVC en backend y frontend</td><td>§2.1; servicios por dominio con regla ESLint; capas rutas → controladores → modelos → repositorios</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>Frontend Vue 3 con diseño profesional (Bootstrap 5.3 solo CSS) y estados de carga, error y vacío</td><td>§7; capturas 01–09; <code>DataState.vue</code></td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>Comunicación Fetch API justificada frente a Axios</td><td>§2.2; <code>tests/unit/services.test.js</code></td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>13 · Integración</td><td>HCI: principios por pantalla y prueba de 3 tareas</td><td>§9; <code>test-results/hci-timings.json</code></td><td><span class="pill ok">Automatizado</span> · <span class="pill opt">Usuarios pendientes</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Pruebas unitarias (AAA) en ambos lados</td><td>§11: Vitest 41/41, backend 33/33</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Integración y navegador, accesibilidad, flujo desde cero</td><td>§11, §11.1: Playwright 10/10 con axe; flujo desde cero 11/11 (08/12)</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Análisis estático y CI</td><td>ESLint 0 errores en ambos repos; GitHub Actions con lint, pruebas y BD efímera</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Depuración con DevTools</td><td>§11.2: Network, Console, Elements y Application, con un caso resuelto</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Refactorización documentada</td><td>§11.3: tabla antes/después y fragmento de código</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>14 · Pruebas y optimización</td><td>Rendimiento antes/después (≤ 3000 ms)</td><td>§12: −43 % primera carga; Resumen de 3,2 s → 173 ms</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>15 · Despliegue y monitoreo</td><td>API en Render con health check y variables de entorno</td><td>§13; <code>/api/v1/salud</code>; README backend «Despliegue»</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>15 · Despliegue y monitoreo</td><td>Frontend en Render (sitio estático)</td><td>https://michoks-frontend.onrender.com responde 200</td><td><span class="pill ok">Verificado</span> · <span class="pill warn">Versión Bootstrap: publicar al fusionar</span></td></tr>
+  <tr><td>15 · Despliegue y monitoreo</td><td>Monitoreo y registro de errores</td><td>Registro JSON con <code>X-Correlation-ID</code>, errores 5xx con <code>requestId</code> (§10, captura D2–D3)</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>15 · Despliegue y monitoreo</td><td>Continuidad de la base de datos en Render</td><td>La base del plan gratuito vence el 16/12/2026</td><td><span class="pill warn">Renovar antes de la defensa</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>README técnicos completos en ambos repositorios</td><td>Endpoints, variables, ejecución de pruebas, MVC con diagrama, despliegue</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Informe técnico y guías de usuario (administrador y cliente)</td><td>Este documento: §15 y §15.1</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Uso de IA declarado</td><td>§16.1</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Commits progresivos, ramas y PR</td><td>Ramas <code>rda3-*</code> con commits descriptivos en ambos repos</td><td><span class="pill ok">Ramas</span> · <span class="pill warn">PR por abrir</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Defensa oral</td><td>§17: guion de 8 minutos y preguntas probables</td><td><span class="pill ok">Verificado</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Google Maps para la dirección de entrega</td><td>La dirección manual funciona; el mapa no se integró</td><td><span class="pill opt">Opcional · pendiente</span></td></tr>
+  <tr><td>16 · Proyecto final</td><td>Revisión del proyecto de otro grupo</td><td>No se recibió el enlace</td><td><span class="pill opt">Pendiente del enlace</span></td></tr>
 </table>
 
 </body>

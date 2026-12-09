@@ -65,6 +65,19 @@ FLOW_ADMIN_USER=… FLOW_ADMIN_PASSWORD=… FLOW_CLIENT_USER=… FLOW_CLIENT_EMA
 npx playwright test flujo-desde-cero --project=escritorio
 ```
 
+## Ajustes finales a la rúbrica (9 de diciembre de 2026)
+
+- **Diseño con Bootstrap 5.3**, usado solo como CSS (sin su JavaScript ni jQuery). Toda la interacción sigue siendo **Vue 3**, que es el framework asignado.
+- **Patrón MVC en el frontend.** Los servicios por dominio en `src/services` son el Modelo. ESLint impide que las vistas llamen a la API directamente.
+- **README completo** con el MVC, la justificación de Fetch frente a Axios y una guía rápida.
+- **Informe ampliado:**
+  - depuración con DevTools: capturas en `docs/evidencias/depuracion` y un caso resuelto;
+  - refactorización antes y después;
+  - guía del cliente;
+  - uso de IA;
+  - matriz por clases 12–16.
+- **Resultados de las pruebas:** lint 0 errores · Vitest 41/41 · build OK · Playwright 10/10 con axe.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).
