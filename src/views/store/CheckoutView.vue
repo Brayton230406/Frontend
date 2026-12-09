@@ -4,7 +4,8 @@
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import FormField from '../../components/FormField.vue';
-import { api } from '../../services/api.js';
+import { listBranches } from '../../services/catalog.service.js';
+import { createOrder } from '../../services/orders.service.js';
 import { useForm } from '../../composables/useForm.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useCart } from '../../composables/useCart.js';
@@ -17,7 +18,7 @@ import { validateCheckout } from '../../lib/validation.js';
 const router = useRouter();
 const cart = useCart();
 const session = useSession();
-const branches = useAsync(async () => (await api.get('/sucursales')).data, { initial: [] });
+const branches = useAsync(async () => await listBranches(), { initial: [] });
 const root = ref(null);
 const form = useForm({
   modalidad_entrega: 'retiro', sucursal: '', direccion: '', ciudad: 'Quito', metodo_pago: 'efectivo', observacion: '',
@@ -36,7 +37,7 @@ async function submit() {
       ...(v.modalidad_entrega === 'delivery' ? { direccion: v.direccion, ciudad: v.ciudad } : {}),
       ...(v.modalidad_entrega === 'retiro' ? { sucursal: v.sucursal } : {}),
     };
-    return (await api.post('/pedidos', body, { idempotencyKey: idem.key })).data;
+    return await createOrder(body, idem.key);
   }, { root: root.value });
   if (!order) return;
   idem.done();

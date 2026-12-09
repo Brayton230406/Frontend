@@ -6,7 +6,7 @@ import PagerNav from '../../components/PagerNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import FormField from '../../components/FormField.vue';
-import { api } from '../../services/api.js';
+import { listInvoices, annulInvoice } from '../../services/admin-orders.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useForm } from '../../composables/useForm.js';
 import { notify } from '../../composables/useFeedback.js';
@@ -14,13 +14,13 @@ import { uuid } from '../../lib/ids.js';
 import { formatMoney, formatDateTime } from '../../lib/format.js';
 import { invoiceTone } from '../../lib/workflow.js';
 
-const list = useListQuery(params => api.get('/admin/facturas', params), { defaults: { q: '', estado: '' }, pageSize: 20 });
+const list = useListQuery(listInvoices, { defaults: { q: '', estado: '' }, pageSize: 20 });
 const annulling = ref(null);
 let key = null;
 const form = useForm({ motivo: '' }, { validate: v => (v.motivo.trim().length < 5 ? { motivo: 'Indica el motivo (5 a 500 caracteres).' } : {}) });
 function open(f) { annulling.value = f; key = uuid(); form.reset({ motivo: '' }); }
 async function annul() {
-  const r = await form.submit(async v => (await api.post(`/admin/facturas/${annulling.value.id_factura}/anulacion`, { motivo: v.motivo }, { idempotencyKey: key })).data);
+  const r = await form.submit(async v => await annulInvoice(annulling.value.id_factura, v.motivo, key));
   if (!r) return;
   notify(`Factura anulada con la nota de crédito ${r.nota_credito}.`); annulling.value = null; list.retry();
 }

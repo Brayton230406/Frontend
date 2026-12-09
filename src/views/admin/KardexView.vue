@@ -7,7 +7,8 @@ import PagerNav from '../../components/PagerNav.vue';
 import SearchSelect from '../../components/SearchSelect.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import FormField from '../../components/FormField.vue';
-import { api } from '../../services/api.js';
+import { listKardex, correctMovement } from '../../services/inventory.service.js';
+import { listLots } from '../../services/products.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useOptions } from '../../composables/useOptions.js';
 import { useAsync } from '../../composables/useAsync.js';
@@ -20,8 +21,8 @@ const today = businessToday();
 const products = useOptions('productos');
 const types = useOptions('tipos_movimiento');
 const reasons = useOptions('motivos');
-const list = useListQuery(params => api.get('/admin/kardex', params), { defaults: { producto: '', lote: '', desde: '', hasta: '', tipo: '', motivo: '' }, pageSize: 25 });
-const lots = useAsync(async () => list.filters.producto ? (await api.get(`/admin/productos/${list.filters.producto}/lotes`)).data : [], { initial: [] });
+const list = useListQuery(listKardex, { defaults: { producto: '', lote: '', desde: '', hasta: '', tipo: '', motivo: '' }, pageSize: 25 });
+const lots = useAsync(async () => list.filters.producto ? await listLots(list.filters.producto) : [], { initial: [] });
 watch(() => list.filters.producto, () => lots.run());
 function setProduct(value) { list.filters.producto = value || ''; list.filters.lote = ''; list.apply(); }
 
@@ -35,7 +36,7 @@ const form = useForm({ cantidad: '', observacion: '' }, {
 });
 function openCorrection(row) { correcting.value = row; key = uuid(); form.reset({ cantidad: '', observacion: '' }); }
 async function correct() {
-  const r = await form.submit(async v => (await api.post(`/admin/kardex/${correcting.value.id}/correccion`, { cantidad: v.cantidad === '' ? null : String(v.cantidad), observacion: v.observacion }, { idempotencyKey: key })).data);
+  const r = await form.submit(async v => await correctMovement(correcting.value.id, { cantidad: v.cantidad === '' ? null : String(v.cantidad), observacion: v.observacion }, key));
   if (!r) return;
   notify(`Corrección registrada como movimiento #${r.id_movimiento}.`);
   correcting.value = null; list.retry();

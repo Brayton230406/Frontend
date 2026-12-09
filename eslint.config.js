@@ -21,4 +21,12 @@ export default [
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  // MVC: la Vista (views, components) y el Controlador (composables, router) no hablan HTTP directamente;
+  // solo los servicios del Modelo (src/services/*.service.js) importan el cliente api.js.
+  {
+    files: ['src/views/**', 'src/components/**', 'src/composables/**', 'src/router/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/services/api.js', '**/services/http.js'], message: 'Usa un servicio de dominio (src/services/*.service.js) en lugar del cliente HTTP.' }] }],
+    },
+  },
 ];

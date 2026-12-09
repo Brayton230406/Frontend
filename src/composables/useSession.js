@@ -1,6 +1,6 @@
 // Sesión por pestaña: el JWT vive en sessionStorage y el backend vuelve a validar rol y propiedad en cada petición.
 import { reactive, computed, readonly } from 'vue';
-import { api, getToken, setToken } from '../services/api.js';
+import { getToken, setToken, currentUser, login as loginRequest, register as registerRequest, logout as logoutRequest } from '../services/auth.service.js';
 
 const state = reactive({ user: null, checked: false, loading: false, expired: false });
 let pending = null;
@@ -14,7 +14,7 @@ export async function loadSession(force = false) {
   if (state.checked && !force) return state.user;
   pending ||= (async () => {
     state.loading = true;
-    try { state.user = (await api.get('/auth/me')).data; }
+    try { state.user = await currentUser(); }
     catch { state.user = null; setToken(null); }
     finally { state.checked = true; state.loading = false; pending = null; }
     return state.user;
@@ -31,17 +31,17 @@ export function useSession() {
     isCustomer: computed(() => roles.value.includes('cliente')),
     hasRole: role => roles.value.includes(role),
     async login(identifier, password) {
-      const { data } = await api.post('/auth/login', { identifier, password });
+      const data = await loginRequest(identifier, password);
       setToken(data.token);
       state.user = data.user; state.checked = true; state.expired = false;
       return data.user;
     },
     async register(form) {
-      await api.post('/auth/registro', form);
+      await registerRequest(form);
       return this.login(form.nombre_usuario, form.password);
     },
     async logout() {
-      try { if (getToken()) await api.post('/auth/logout'); } catch { /* la sesión local se descarta igual */ }
+      try { if (getToken()) await logoutRequest(); } catch { /* la sesión local se descarta igual */ }
       setToken(null); state.user = null;
     },
   };

@@ -6,13 +6,13 @@ import PagerNav from '../../components/PagerNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import FormField from '../../components/FormField.vue';
-import { api } from '../../services/api.js';
+import { listSuppliers, saveSupplier, addContact as createContact, deleteSupplier } from '../../services/suppliers.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions, invalidateOptions } from '../../composables/useOptions.js';
 import { confirmAction, notify } from '../../composables/useFeedback.js';
 
-const list = useListQuery(params => api.get('/admin/proveedores', params), { defaults: { q: '', estado: '' }, pageSize: 20 });
+const list = useListQuery(listSuppliers, { defaults: { q: '', estado: '' }, pageSize: 20 });
 const terms = useOptions('condiciones_pago');
 const editing = ref(null);
 const blank = { razon_social: '', identificacion_fiscal: '', id_condicion_pago: '', activo: true };
@@ -34,9 +34,7 @@ function open(row = null) {
 async function save() {
   const r = await form.submit(async v => {
     const data = { razon_social: v.razon_social.trim(), identificacion_fiscal: v.identificacion_fiscal.trim(), id_condicion_pago: v.id_condicion_pago, activo: v.activo };
-    return editing.value.id_proveedor
-      ? (await api.patch('/admin/proveedor', { key: { id_proveedor: editing.value.id_proveedor }, data })).data
-      : (await api.post('/admin/proveedor', data)).data;
+    return saveSupplier(editing.value.id_proveedor, data);
   });
   if (!r) return;
   invalidateOptions('proveedores');
@@ -44,7 +42,7 @@ async function save() {
   editing.value = null; list.retry();
 }
 async function addContact() {
-  const r = await contact.submit(async v => (await api.post('/admin/contacto_proveedor', { id_proveedor: editing.value.id_proveedor, nombre: v.nombre.trim(), telefono: v.telefono || null, correo: v.correo || null })).data);
+  const r = await contact.submit(async v => await createContact({ id_proveedor: editing.value.id_proveedor, nombre: v.nombre.trim(), telefono: v.telefono || null, correo: v.correo || null }));
   if (!r) return;
   editing.value.contactos = [...(editing.value.contactos || []), { ...r, id_contacto_proveedor: String(r.id_contacto_proveedor) }];
   contact.reset({ nombre: '', telefono: '', correo: '' }); list.retry();
@@ -52,7 +50,7 @@ async function addContact() {
 async function remove(row) {
   const ok = await confirmAction({ title: `Eliminar ${row.razon_social}`, message: row.productos || row.compras ? `Tiene ${row.productos} productos y ${row.compras} compras: se desactivará para conservar el historial y dejará de ofrecerse en selectores nuevos.` : 'No tiene productos ni compras: se eliminará definitivamente.', confirmLabel: row.productos || row.compras ? 'Desactivar' : 'Eliminar' });
   if (!ok) return;
-  try { const { data } = await api.del('/admin/proveedores/' + row.id_proveedor); invalidateOptions('proveedores'); notify(data.mensaje, data.accion === 'desactivado' ? 'warn' : 'ok'); list.retry(); }
+  try { const data = await deleteSupplier(row.id_proveedor); invalidateOptions('proveedores'); notify(data.mensaje, data.accion === 'desactivado' ? 'warn' : 'ok'); list.retry(); }
   catch (e) { notify(e.message, 'danger'); }
 }
 </script>

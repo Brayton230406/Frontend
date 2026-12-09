@@ -2,11 +2,11 @@
 import DataState from '../../components/DataState.vue';
 import PagerNav from '../../components/PagerNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
-import { api } from '../../services/api.js';
+import { listOrders } from '../../services/admin-orders.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { formatMoney, formatDateTime } from '../../lib/format.js';
 import { orderStates, orderTone, stockPoints } from '../../lib/workflow.js';
-const list = useListQuery(params => api.get('/admin/pedidos', params), { defaults: { q: '', estado: '' }, pageSize: 20 });
+const list = useListQuery(listOrders, { defaults: { q: '', estado: '' }, pageSize: 20 });
 </script>
 
 <template>

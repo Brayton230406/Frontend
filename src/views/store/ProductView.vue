@@ -3,7 +3,7 @@ import { badgeClass } from '../../lib/ui.js';
 import { ref, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import DataState from '../../components/DataState.vue';
-import { api } from '../../services/api.js';
+import { getProduct } from '../../services/catalog.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useCart } from '../../composables/useCart.js';
 import { notify } from '../../composables/useFeedback.js';
@@ -14,7 +14,7 @@ import { clampQuantity } from '../../lib/cart.js';
 
 const route = useRoute();
 const cart = useCart();
-const product = useAsync(async () => (await api.get('/productos/' + route.params.id)).data);
+const product = useAsync(async () => await getProduct(route.params.id));
 const qty = ref(1);
 const availability = computed(() => availabilityLabel(product.data.value?.stock));
 function add() { const p = product.data.value; cart.add(p, clampQuantity(qty.value, p.stock)); notify(`${p.name} × ${qty.value} se agregó al carrito.`); }

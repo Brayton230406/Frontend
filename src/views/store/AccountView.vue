@@ -1,13 +1,13 @@
 <script setup>
 import DataState from '../../components/DataState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
-import { api } from '../../services/api.js';
+import { listMyOrders } from '../../services/orders.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useSession } from '../../composables/useSession.js';
 import { formatMoney, formatDateTime } from '../../lib/format.js';
 import { orderTone } from '../../lib/workflow.js';
 const session = useSession();
-const orders = useAsync(async () => (await api.get('/pedidos/mis-pedidos')).data, { initial: [] });
+const orders = useAsync(async () => await listMyOrders(), { initial: [] });
 </script>
 
 <template>

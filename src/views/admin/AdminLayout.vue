@@ -2,7 +2,7 @@
 import { ref, watch, provide } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ThemeToggle from '../../components/ThemeToggle.vue';
-import { api } from '../../services/api.js';
+import { getSummary } from '../../services/config.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useSession } from '../../composables/useSession.js';
 import { notify } from '../../composables/useFeedback.js';
@@ -12,7 +12,7 @@ const route = useRoute();
 const router = useRouter();
 const session = useSession();
 const open = ref(false);
-const summary = useAsync(async () => (await api.get('/admin/resumen')).data);
+const summary = useAsync(async () => await getSummary());
 provide('refreshSummary', () => summary.run());
 watch(() => route.fullPath, () => { open.value = false; });
 const menu = [

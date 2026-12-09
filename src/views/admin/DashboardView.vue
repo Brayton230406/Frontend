@@ -1,9 +1,9 @@
 <script setup>
 import DataState from '../../components/DataState.vue';
-import { api } from '../../services/api.js';
+import { getSummary } from '../../services/config.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { stockPoints } from '../../lib/workflow.js';
-const summary = useAsync(async () => (await api.get('/admin/resumen')).data);
+const summary = useAsync(async () => await getSummary());
 const cards = [
   { key: 'en_venta', label: 'Productos en venta', to: '/admin/productos?estado=en_venta' },
   { key: 'agotados', label: 'Publicados sin stock', to: '/admin/productos?estado=agotado', attention: true },

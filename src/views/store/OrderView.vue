@@ -3,14 +3,14 @@ import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import DataState from '../../components/DataState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
-import { api } from '../../services/api.js';
+import { getMyOrder, cancelMyOrder } from '../../services/orders.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { confirmAction, notify } from '../../composables/useFeedback.js';
 import { formatMoney, formatDateTime } from '../../lib/format.js';
 import { orderTone, invoiceTone } from '../../lib/workflow.js';
 
 const route = useRoute();
-const order = useAsync(async () => (await api.get('/pedidos/' + route.params.id)).data);
+const order = useAsync(async () => await getMyOrder(route.params.id));
 const busy = ref(false);
 const state = computed(() => order.data.value?.historial?.at(-1)?.estado || 'Pendiente');
 const canCancel = computed(() => state.value === 'Pendiente');
@@ -19,7 +19,7 @@ async function cancel() {
   const ok = await confirmAction({ title: 'Cancelar pedido', message: 'Se liberarán los productos reservados y la factura quedará anulada con nota de crédito. Esta acción no se puede deshacer.', confirmLabel: 'Cancelar pedido' });
   if (!ok) return;
   busy.value = true;
-  try { await api.post(`/pedidos/${route.params.id}/cancelacion`, { motivo: 'Cancelado por el cliente desde la tienda' }); notify('Pedido cancelado.'); await order.run(); }
+  try { await cancelMyOrder(route.params.id, 'Cancelado por el cliente desde la tienda'); notify('Pedido cancelado.'); await order.run(); }
   catch (e) { notify(e.message, 'danger'); }
   finally { busy.value = false; }
 }

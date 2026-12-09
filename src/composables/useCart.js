@@ -1,6 +1,7 @@
 // Carrito: se guarda en el navegador y, con sesión de cliente, se sincroniza con PostgreSQL (PUT /carrito).
 import { reactive, computed, watch } from 'vue';
-import { api } from '../services/api.js';
+import { getCart, saveCart } from '../services/cart.service.js';
+import { getProduct } from '../services/catalog.service.js';
 import { cartTotals, clampQuantity } from '../lib/cart.js';
 
 const KEY = 'michoks.cart';
@@ -21,7 +22,7 @@ function scheduleSync() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     state.syncing = true; state.error = '';
-    try { await api.put('/carrito', { items: state.items.map(i => ({ id_producto: i.id, cantidad: i.qty })) }); }
+    try { await saveCart(state.items.map(i => ({ id_producto: i.id, cantidad: i.qty }))); }
     catch (e) { state.error = e.message; }
     finally { state.syncing = false; }
   }, 400);
@@ -29,11 +30,11 @@ function scheduleSync() {
 
 /** Al iniciar sesión une el carrito del navegador con el guardado en la cuenta. */
 export async function mergeServerCart() {
-  const { data } = await api.get('/carrito');
+  const data = await getCart();
   for (const row of data || []) {
     if (state.items.some(i => i.id === String(row.id_producto))) continue;
     try {
-      const { data: p } = await api.get('/productos/' + row.id_producto);
+      const p = await getProduct(row.id_producto);
       state.items.push({ id: p.id, name: p.name, price: p.price, image: p.image, size: p.size, stock: p.stock, qty: clampQuantity(Number(row.cantidad), p.stock) });
     } catch { /* el producto ya no está a la venta */ }
   }

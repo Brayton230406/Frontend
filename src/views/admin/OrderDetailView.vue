@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import TransitionForm from '../../components/TransitionForm.vue';
-import { api } from '../../services/api.js';
+import { getOrder } from '../../services/admin-orders.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { notify } from '../../composables/useFeedback.js';
 import { formatMoney, formatDate, formatDateTime, formatNumber } from '../../lib/format.js';
@@ -13,7 +13,7 @@ import { orderTone, actionCopy } from '../../lib/workflow.js';
 
 const route = useRoute();
 const refreshSummary = inject('refreshSummary', () => {});
-const order = useAsync(async () => (await api.get('/admin/pedidos/' + route.params.id)).data);
+const order = useAsync(async () => await getOrder(route.params.id));
 const action = ref(null);
 async function done(r) { action.value = null; notify(`Pedido #${r.id_pedido}: ${r.estado_anterior} → ${r.estado}.`); refreshSummary(); await order.run(); }
 </script>

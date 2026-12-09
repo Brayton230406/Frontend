@@ -4,7 +4,7 @@
 import { ref } from 'vue';
 import ModalDialog from './ModalDialog.vue';
 import FormField from './FormField.vue';
-import { api } from '../services/api.js';
+import { createRow } from '../services/config.service.js';
 import { countries } from '../lib/countries.js';
 import { useForm } from '../composables/useForm.js';
 import { useOptions, invalidateOptions } from '../composables/useOptions.js';
@@ -34,7 +34,7 @@ const form = useForm(initial, {
 async function save() {
   const row = await form.submit(async v => {
     const data = Object.fromEntries(Object.entries(v).filter(([, value]) => value !== '').map(([k, value]) => [k, ['cantidad', 'unidades_pack'].includes(k) ? Number(value) : value]));
-    return (await api.post('/admin/' + props.table, data)).data;
+    return await createRow(props.table, data);
   });
   if (!row) return;
   invalidateOptions(props.optionName);

@@ -8,7 +8,7 @@ import SearchSelect from '../../components/SearchSelect.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import DataState from '../../components/DataState.vue';
 import QuickCreate from '../../components/QuickCreate.vue';
-import { api } from '../../services/api.js';
+import { getProduct, saveProduct } from '../../services/products.service.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions, selectableOptions } from '../../composables/useOptions.js';
 import { notify, confirmAction } from '../../composables/useFeedback.js';
@@ -42,7 +42,7 @@ async function load() {
   if (!editing.value) { form.reset(blank); detail.value = null; markClean(); return; }
   loading.value = true; loadError.value = null;
   try {
-    const { data } = await api.get('/admin/productos/' + route.params.id);
+    const data = await getProduct(route.params.id);
     detail.value = data;
     form.reset({
       ...blank,
@@ -94,7 +94,7 @@ function payload(v) {
 async function save() {
   const saved = await form.submit(async v => {
     const body = payload(v);
-    return (editing.value ? await api.put('/admin/productos/' + route.params.id, body) : await api.post('/admin/productos', body)).data;
+    return saveProduct(editing.value ? route.params.id : null, body);
   }, { root: root.value });
   if (!saved) return;
   markClean();

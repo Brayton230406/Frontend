@@ -3,7 +3,7 @@
 // La clave de idempotencia se crea al abrir el formulario y se reutiliza en reintentos: un doble clic no duplica la baja.
 import { ref, computed, watch } from 'vue';
 import FormField from './FormField.vue';
-import { api } from '../services/api.js';
+import { registerAdjustment } from '../services/inventory.service.js';
 import { useForm } from '../composables/useForm.js';
 import { useOptions } from '../composables/useOptions.js';
 import { uuid } from '../lib/ids.js';
@@ -46,7 +46,7 @@ async function submit() {
     const body = { id_producto: v.id_producto, id_motivo_ajuste: v.id_motivo_ajuste, cantidad: String(v.cantidad), fecha_efectiva: v.fecha_efectiva, observacion: v.observacion, direccion: reason.value?.signo === 0 ? v.direccion : undefined };
     if (newLot.value) Object.assign(body, { id_ubicacion: v.id_ubicacion, lote: { codigo_lote: v.lote.codigo_lote, fecha_caducidad: v.lote.fecha_caducidad || null } });
     else body.id_existencia = v.id_existencia;
-    return (await api.post('/admin/inventario/ajustes', body, { idempotencyKey: key })).data;
+    return await registerAdjustment(body, key);
   }, { root: root.value });
   if (response) result.value = response;
 }

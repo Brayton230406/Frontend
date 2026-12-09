@@ -2,7 +2,7 @@
 import ProductCard from '../../components/ProductCard.vue';
 import DataState from '../../components/DataState.vue';
 import PagerNav from '../../components/PagerNav.vue';
-import { api } from '../../services/api.js';
+import { listCategories, listProducts } from '../../services/catalog.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useCart } from '../../composables/useCart.js';
@@ -10,8 +10,8 @@ import { notify } from '../../composables/useFeedback.js';
 import { assetUrl } from '../../lib/assets.js';
 
 const cart = useCart();
-const categories = useAsync(async () => (await api.get('/productos/categorias')).data, { initial: [] });
-const list = useListQuery(params => api.get('/productos', params), { defaults: { q: '', category: '', sort: 'featured', budget: '' }, pageSize: 12 });
+const categories = useAsync(async () => await listCategories(), { initial: [] });
+const list = useListQuery(listProducts, { defaults: { q: '', category: '', sort: 'featured', budget: '' }, pageSize: 12 });
 function pick(name) { list.filters.category = list.filters.category === name ? '' : name; list.apply(); }
 function add(product) { cart.add(product, 1); notify(`${product.name} se agregó al carrito.`); }
 </script>

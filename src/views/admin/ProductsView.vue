@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.vue';
 import PagerNav from '../../components/PagerNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import SearchSelect from '../../components/SearchSelect.vue';
-import { api } from '../../services/api.js';
+import { listProducts, deleteProduct, reactivateProduct } from '../../services/products.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useOptions } from '../../composables/useOptions.js';
 import { confirmAction, notify } from '../../composables/useFeedback.js';
@@ -15,7 +15,7 @@ import { publicationTone } from '../../lib/catalog.js';
 const router = useRouter();
 const categories = useOptions('categorias');
 const suppliers = useOptions('proveedores');
-const list = useListQuery(params => api.get('/admin/productos', params), { defaults: { q: '', estado: '', categoria: '', proveedor: '' }, pageSize: 20 });
+const list = useListQuery(listProducts, { defaults: { q: '', estado: '', categoria: '', proveedor: '' }, pageSize: 20 });
 const filtered = computed(() => Object.values(list.filters).some(v => v !== '' && v !== null && v !== undefined));
 const estados = [['', 'Todos'], ['en_venta', 'En venta'], ['agotado', 'Publicados sin stock'], ['oculto', 'Ocultos'], ['inactivo', 'Inactivos'], ['vencidos', 'Con lotes vencidos'], ['compuestos', 'Compuestos']];
 
@@ -27,13 +27,13 @@ async function remove(p) {
   });
   if (!ok) return;
   try {
-    const { data } = await api.del('/admin/productos/' + p.id_producto);
+    const data = await deleteProduct(p.id_producto);
     notify(data.accion === 'desactivado' ? data.mensaje : `${p.nombre} se eliminó.`, data.accion === 'desactivado' ? 'warn' : 'ok', 9000);
     list.retry();
   } catch (e) { notify(e.message, 'danger'); }
 }
 async function reactivate(p) {
-  try { await api.post(`/admin/productos/${p.id_producto}/reactivacion`); notify(`${p.nombre} se reactivó. Revisa si debe mostrarse en la tienda.`); list.retry(); }
+  try { await reactivateProduct(p.id_producto); notify(`${p.nombre} se reactivó. Revisa si debe mostrarse en la tienda.`); list.retry(); }
   catch (e) { notify(e.message, 'danger'); }
 }
 </script>

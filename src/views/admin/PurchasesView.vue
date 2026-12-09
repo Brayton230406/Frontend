@@ -8,7 +8,7 @@ import StatusBadge from '../../components/StatusBadge.vue';
 import SearchSelect from '../../components/SearchSelect.vue';
 import FormField from '../../components/FormField.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
-import { api } from '../../services/api.js';
+import { listPurchases, registerPurchase, receivePurchase } from '../../services/purchases.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions } from '../../composables/useOptions.js';
@@ -22,7 +22,7 @@ const suppliers = useOptions('proveedores');
 const products = useOptions('productos_simples');
 const packs = useOptions('empaques');
 const locations = useOptions('ubicaciones');
-const list = useListQuery(params => api.get('/admin/compras', params), { defaults: { q: '', estado: '' }, pageSize: 10 });
+const list = useListQuery(listPurchases, { defaults: { q: '', estado: '' }, pageSize: 10 });
 const line = () => ({ id_producto: '', id_empaque: '', cantidad: 1, costo: '', lote: { codigo_lote: '', fecha_ingreso: today, fecha_caducidad: '' } });
 let requestKey = uuid();
 const form = useForm({ id_proveedor: '', modo: 'recibida', id_ubicacion: '', items: [line()] }, { validate });
@@ -50,13 +50,13 @@ function validate(v) {
 }
 async function submit() {
   const v = form.values;
-  const r = await form.submit(async () => (await api.post('/admin/operaciones/compra-recibida', {
+  const r = await form.submit(async () => registerPurchase({
     solicitud: requestKey, id_proveedor: v.id_proveedor, solo_orden: v.modo === 'orden', id_ubicacion: v.modo === 'recibida' ? v.id_ubicacion : undefined,
     items: v.items.map(l => ({
       id_producto: l.id_producto, cantidad: Number(l.cantidad), costo: String(l.costo), unidades_por_compra: packs.items.value.find(p => p.value === l.id_empaque)?.unidades || 1,
       lote: v.modo === 'recibida' ? { codigo_lote: l.lote.codigo_lote.trim(), fecha_ingreso: l.lote.fecha_ingreso, fecha_caducidad: l.lote.fecha_caducidad || null } : undefined,
     })),
-  })).data);
+  }));
   if (!r) return;
   notify(v.modo === 'orden' ? `Orden de compra #${r.id_compra} registrada. Recíbela cuando llegue la mercadería.` : 'Compra recibida: el stock y el Kardex ya se actualizaron.');
   requestKey = uuid();
@@ -78,10 +78,10 @@ async function receive() {
   if (!v.id_ubicacion) missing.id_ubicacion = 'Elige la ubicación.';
   v.items.forEach((l, i) => { if (Number(l.recibir) > 0 && !l.lote.codigo_lote.trim()) missing[`items.${i}.lote`] = 'Código de lote obligatorio.'; if (l.requiere_caducidad && Number(l.recibir) > 0 && !l.lote.fecha_caducidad) missing[`items.${i}.caducidad`] = 'Este producto exige caducidad.'; });
   if (Object.keys(missing).length) { receipt.setErrors(missing); receipt.formError.value = 'Revisa los campos marcados.'; return; }
-  const r = await receipt.submit(async () => (await api.post('/admin/operaciones/recibir', {
+  const r = await receipt.submit(async () => receivePurchase({
     id_compra: receiving.value.id_compra, id_ubicacion: v.id_ubicacion, referencia: v.referencia || `Recepción orden ${receiving.value.id_compra} · ${receiveKey.slice(0, 8)}`,
     items: v.items.filter(l => Number(l.recibir) > 0).map(l => ({ id_detalle_compra: l.id_detalle_compra, cantidad: String(l.recibir), lote: { codigo_lote: l.lote.codigo_lote.trim(), fecha_ingreso: l.lote.fecha_ingreso, fecha_caducidad: l.lote.fecha_caducidad || null } })),
-  })).data);
+  }));
   if (!r) return;
   notify(`Orden #${receiving.value.id_compra} recibida. Revisa la entrada con costo en el Kardex.`);
   receiving.value = null; list.retry();

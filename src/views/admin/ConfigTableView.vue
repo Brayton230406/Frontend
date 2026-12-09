@@ -8,7 +8,7 @@ import PagerNav from '../../components/PagerNav.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import FormField from '../../components/FormField.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
-import { api } from '../../services/api.js';
+import { listConfig, listTable, listUsers, createConfig, updateConfig, createRow, updateRow, deleteRow, revokeSession } from '../../services/config.service.js';
 import { useAsync } from '../../composables/useAsync.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions, invalidateOptions } from '../../composables/useOptions.js';
@@ -23,8 +23,8 @@ const size = 50;
 const query = ref('');
 const rows = useAsync(async () => {
   if (!spec.value) return [];
-  if (spec.value.source === 'ext') return (await api.get('/admin/config/' + route.params.tabla)).data;
-  return api.get('/admin/' + route.params.tabla, { limit: size, offset: (page.value - 1) * size });
+  if (spec.value.source === 'ext') return await listConfig(route.params.tabla);
+  return listTable(route.params.tabla, { limit: size, offset: (page.value - 1) * size });
 }, { initial: [] });
 watch(() => route.params.tabla, () => { page.value = 1; query.value = ''; rows.run(); });
 watch(page, () => rows.run());
@@ -32,7 +32,7 @@ const total = computed(() => rows.meta.value?.total ?? rows.data.value.length);
 
 // Nombres de negocio para claves foráneas.
 const refLists = {};
-const users = useAsync(async () => (spec.value?.columns.some(c => c.options === 'usuarios') ? (await api.get('/admin/usuario', { limit: 100 })).data.map(u => ({ value: String(u.id_usuario), label: `${u.nombre_usuario} · ${u.nombre}` })) : []), { initial: [] });
+const users = useAsync(async () => (spec.value?.columns.some(c => c.options === 'usuarios') ? (await listUsers()).map(u => ({ value: String(u.id_usuario), label: `${u.nombre_usuario} · ${u.nombre}` })) : []), { initial: [] });
 function refOptions(name) {
   if (name === 'usuarios') return users.data.value;
   refLists[name] ||= useOptions(name);
@@ -64,10 +64,10 @@ async function save() {
   const r = await form.submit(async v => {
     const data = toPayload(s, v);
     if (s.source === 'ext') {
-      if (s.key === 'id_categoria') return (await api.post('/admin/config/categoria_config', { ...data, id_categoria: String(id) })).data;
-      return id ? (await api.patch(`/admin/config/${route.params.tabla}/${id}`, data)).data : (await api.post('/admin/config/' + route.params.tabla, data)).data;
+      if (s.key === 'id_categoria') return await createConfig('categoria_config', { ...data, id_categoria: String(id) });
+      return id ? await updateConfig(route.params.tabla, id, data) : await createConfig(route.params.tabla, data);
     }
-    return id ? (await api.patch('/admin/' + route.params.tabla, { key: { [s.key]: String(id) }, data })).data : (await api.post('/admin/' + route.params.tabla, data)).data;
+    return id ? await updateRow(route.params.tabla, { [s.key]: String(id) }, data) : await createRow(route.params.tabla, data);
   });
   if (!r) return;
   invalidateOptions(s.option); invalidateOptions(route.params.tabla === 'motivo_ajuste' ? 'motivos' : route.params.tabla === 'empaque' ? 'empaques' : route.params.tabla === 'categoria_config' ? 'categorias' : undefined);
@@ -78,12 +78,12 @@ async function remove(row) {
   const s = spec.value;
   const name = row.nombre || row.codigo || '#' + row[s.key];
   if (!await confirmAction({ title: `Eliminar ${name}`, message: 'Si el registro está en uso por productos, compras o pedidos, el servidor rechazará la eliminación para no romper el historial; en ese caso desactívalo o reemplázalo.', confirmLabel: 'Eliminar' })) return;
-  try { await api.del('/admin/' + route.params.tabla, { key: { [s.key]: String(row[s.key]) } }); invalidateOptions(s.option); notify(`${name} eliminado.`); rows.run(); }
+  try { await deleteRow(route.params.tabla, { [s.key]: String(row[s.key]) }); invalidateOptions(s.option); notify(`${name} eliminado.`); rows.run(); }
   catch (e) { notify(e.message, 'danger', 9000); }
 }
 async function revoke(row) {
   if (!await confirmAction({ title: 'Revocar sesión', message: `La sesión de ${label(spec.value.columns[0], row.id_usuario)} dejará de funcionar de inmediato.`, confirmLabel: 'Revocar' })) return;
-  try { await api.post(`/admin/sesiones/${row.id_sesion}/revocacion`); notify('Sesión revocada.'); rows.run(); } catch (e) { notify(e.message, 'danger'); }
+  try { await revokeSession(row.id_sesion); notify('Sesión revocada.'); rows.run(); } catch (e) { notify(e.message, 'danger'); }
 }
 const active = row => !row.revocada_en && new Date(row.expiracion) > new Date();
 </script>

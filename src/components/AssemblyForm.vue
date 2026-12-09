@@ -2,7 +2,7 @@
 // Armado en tienda: descuenta componentes (FEFO/FIFO de cada uno) y suma cajas en un lote ARM-… en una sola transacción.
 import { ref, computed } from 'vue';
 import FormField from './FormField.vue';
-import { api } from '../services/api.js';
+import { assembleProduct } from '../services/inventory.service.js';
 import { useForm } from '../composables/useForm.js';
 import { useOptions } from '../composables/useOptions.js';
 import { uuid } from '../lib/ids.js';
@@ -22,7 +22,7 @@ const form = useForm({ cantidad: 1, id_ubicacion: props.product.lotes[0]?.id_ubi
 });
 const needs = computed(() => props.product.componentes_detalle.map(c => ({ ...c, total: c.cantidad * Number(form.values.cantidad || 0) })));
 async function submit() {
-  const r = await form.submit(async v => (await api.post('/admin/inventario/armado', { id_producto: props.product.id_producto, id_ubicacion: v.id_ubicacion, cantidad: Number(v.cantidad), observacion: v.observacion || undefined }, { idempotencyKey: key })).data);
+  const r = await form.submit(async v => await assembleProduct({ id_producto: props.product.id_producto, id_ubicacion: v.id_ubicacion, cantidad: Number(v.cantidad), observacion: v.observacion || undefined }, key));
   if (r) result.value = r;
 }
 </script>

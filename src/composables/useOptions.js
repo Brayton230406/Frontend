@@ -1,6 +1,6 @@
 // Selectores alimentados por la API: lo nuevo aparece al recargar y los valores históricos inactivos se conservan.
 import { shallowRef, ref } from 'vue';
-import { api } from '../services/api.js';
+import { getOptions } from '../services/config.service.js';
 
 const cache = new Map();
 
@@ -13,7 +13,7 @@ export function useOptions(name) {
   async function load(force = false) {
     loading.value = true; error.value = null;
     try {
-      if (force || !cache.has(name)) cache.set(name, api.get('/admin/opciones/' + name).then(r => r.data));
+      if (force || !cache.has(name)) cache.set(name, getOptions(name));
       items.value = await cache.get(name);
     } catch (e) { cache.delete(name); error.value = e; }
     finally { loading.value = false; }

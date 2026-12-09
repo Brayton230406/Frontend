@@ -3,7 +3,7 @@
 // y registra actor, fecha y motivo. La clave de idempotencia evita repetir pagos o despachos por doble clic.
 import { computed } from 'vue';
 import FormField from './FormField.vue';
-import { api } from '../services/api.js';
+import { transitionOrder } from '../services/admin-orders.service.js';
 import { useForm } from '../composables/useForm.js';
 import { useOptions } from '../composables/useOptions.js';
 import { uuid } from '../lib/ids.js';
@@ -28,7 +28,7 @@ async function submit() {
     if (destino === 'Pagado') Object.assign(body, { id_metodo_pago: v.id_metodo_pago || undefined, referencia: v.referencia || undefined });
     if (destino === 'Despachado') Object.assign(body, { id_transportista: v.id_transportista || undefined, guia: v.guia || undefined });
     if (destino === 'Entregado') body.receptor = v.receptor;
-    return (await api.post(`/admin/pedidos/${props.order.id_pedido}/transicion`, body, { idempotencyKey: key })).data;
+    return await transitionOrder(props.order.id_pedido, body, key);
   });
   if (r) emit('done', r);
 }
