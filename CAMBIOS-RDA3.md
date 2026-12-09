@@ -115,6 +115,16 @@ Se encontraron al recorrer producción con el producto Puntas, la compra #12 y e
   - Sin la corrección, falla igual que en producción.
   - e2e 14/14, flujo desde cero 11/11, unitarias 41/41, ESLint 0.
 
+## Factura en HTML (9 de diciembre de 2026)
+
+- **Componente `InvoiceDocument`:** la factura lista para ver e imprimir o guardar como PDF con el navegador. La impresión oculta el menú y los botones.
+- **Rutas:**
+  - `/cuenta/pedidos/:id/factura` para el cliente;
+  - `/admin/facturas/:id` para administración.
+- **Botón «Ver factura»:** aparece en el pedido del cliente, en la lista de facturas y en el detalle del pedido solo cuando la factura está pagada.
+- **Sin pagar:** el cliente ve «La factura completa estará disponible cuando el pedido esté pagado.».
+- **Pruebas:** e2e 15/15.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).

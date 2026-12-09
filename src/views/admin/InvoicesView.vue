@@ -45,7 +45,8 @@ async function annul() {
             <td data-label="Estado"><StatusBadge :tone="invoiceTone(f.estado)" :label="f.estado" /><br><span v-if="f.nota_credito" class="small text-body-secondary">NC {{ f.nota_credito }}</span></td>
             <td class="num" data-label="Total">{{ formatMoney(f.total) }}</td>
             <td class="num" data-label="Pagado">{{ formatMoney(f.pagado) }}</td>
-            <td><button v-for="a in f.acciones" :key="a.destino" class="btn btn-sm btn-danger" type="button" @click="open(f)">{{ a.accion }}<span class="visually-hidden"> {{ f.numero }}</span></button>
+            <td><RouterLink v-if="Number(f.pagado) >= Number(f.total)" class="btn btn-sm btn-ghost" :to="{ name: 'admin-factura', params: { id: f.id_factura } }">Ver factura<span class="visually-hidden"> {{ f.numero }}</span></RouterLink>
+              <button v-for="a in f.acciones" :key="a.destino" class="btn btn-sm btn-danger" type="button" @click="open(f)">{{ a.accion }}<span class="visually-hidden"> {{ f.numero }}</span></button>
               <span v-if="!f.acciones.length && !f.es_anulado" class="small text-body-secondary">Pedido {{ f.estado_pedido.toLowerCase() }}: no se anula</span></td>
           </tr>
         </tbody>

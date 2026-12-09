@@ -63,8 +63,40 @@ test('tarjeta simulada con entrega: pedido Pagado y factura con entrega, saldada
   await page.reload();
   await expect(page.getByText('Entrega a domicilio')).toBeVisible();
 
+  // Factura en HTML para el cliente: disponible porque está pagada.
+  await page.getByRole('link', { name: 'Ver factura' }).click();
+  await expect(page).toHaveURL(new RegExp(`/cuenta/pedidos/${id}/factura$`));
+  const sheet = page.getByRole('article', { name: `Factura WEB-${id}` });
+  await expect(sheet.getByRole('heading', { name: `Factura WEB-${id}` })).toBeVisible();
+  await expect(sheet.getByText('Pagada', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Entrega a domicilio', { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: /Cerveza Corona six pack/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeVisible();
+
   // Administración ve la misma factura saldada (antes: Pagado $0,00 y total sin la entrega).
   const invoices = await get(request, admin, '/admin/facturas?q=WEB-' + id);
   const invoice = invoices.find(f => f.numero === 'WEB-' + id);
   expect([invoice.total, invoice.pagado, invoice.entrega]).toEqual([order.factura.total, order.factura.total, '3.00']);
+
+  // La misma factura desde administración.
+  await login(page, admin, '/admin/facturas?q=WEB-' + id);
+  await page.getByRole('link', { name: `Ver factura WEB-${id}` }).click();
+  await expect(page.getByRole('heading', { name: `Factura WEB-${id}` })).toBeVisible();
+  await expect(page.getByText(`ref. SIM-${id}`)).toBeVisible();
+});
+
+test('factura sin pagar: el cliente ve el aviso y no la factura', async ({ page }) => {
+  await login(page, client, '/?q=Corona');
+  await page.getByRole('button', { name: /Agregar al carrito.*Cerveza Corona six pack/ }).click();
+  await page.goto('/checkout');
+  await page.getByLabel('Sucursal de retiro').selectOption({ index: 1 });
+  await page.getByLabel('Nombre o razón social').fill('Cliente QA');
+  await page.getByLabel('Cédula o RUC').fill('9999999999999');
+  await page.getByLabel('Dirección fiscal').fill('Quito, prueba');
+  await page.getByRole('button', { name: 'Registrar pedido' }).click();
+  await expect(page).toHaveURL(/\/cuenta\/pedidos\/\d+$/);
+  await expect(page.getByText('La factura completa estará disponible cuando el pedido esté pagado.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver factura' })).toHaveCount(0);
+  await page.goto(page.url() + '/factura');
+  await expect(page.getByText('La factura se podrá ver cuando el pedido esté pagado.')).toBeVisible();
 });

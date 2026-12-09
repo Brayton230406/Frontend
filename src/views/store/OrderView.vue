@@ -14,6 +14,7 @@ const order = useAsync(async () => await getMyOrder(route.params.id));
 const busy = ref(false);
 const state = computed(() => order.data.value?.historial?.at(-1)?.estado || 'Pendiente');
 const canCancel = computed(() => state.value === 'Pendiente');
+const paid = computed(() => { const f = order.data.value?.factura; return !!f && Number(f.pagado) >= Number(f.total); });
 async function cancel() {
   if (busy.value) return;
   const ok = await confirmAction({ title: 'Cancelar pedido', message: 'Se liberarán los productos reservados y la factura quedará anulada con nota de crédito. Esta acción no se puede deshacer.', confirmLabel: 'Cancelar pedido' });
@@ -49,6 +50,8 @@ async function cancel() {
                 <dt>Total</dt><dd><strong>{{ formatMoney(order.data.value.factura.total) }}</strong></dd>
                 <dt>Pagado</dt><dd>{{ formatMoney(order.data.value.factura.pagado) }}</dd>
               </dl>
+              <RouterLink v-if="paid" class="btn btn-primary" :to="{ name: 'mi-factura', params: { id: order.data.value.id_pedido } }">Ver factura</RouterLink>
+              <p v-else class="small text-body-secondary">La factura completa estará disponible cuando el pedido esté pagado.</p>
             </template>
           </div>
           <div class="card card-body">
