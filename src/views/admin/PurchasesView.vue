@@ -1,7 +1,9 @@
 <script setup>
 // Flujo del proveedor: orden de compra → recepción por lote → entrada en el Kardex con costo → inventario disponible.
 // El proveedor vende por empaques (six pack, jaba); el inventario guarda siempre la unidad mínima (botella).
-import { ref, computed } from 'vue';
+// Al elegir proveedor y producto se proponen solos el empaque y el precio registrados; el lote nuevo recibe código automático.
+import { ref, computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import DataState from '../../components/DataState.vue';
 import PagerNav from '../../components/PagerNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
@@ -9,13 +11,16 @@ import SearchSelect from '../../components/SearchSelect.vue';
 import FormField from '../../components/FormField.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import { listPurchases, registerPurchase, receivePurchase } from '../../services/purchases.service.js';
+import { listSupplierProducts } from '../../services/suppliers.service.js';
+import { listLots } from '../../services/products.service.js';
 import { useListQuery } from '../../composables/useListQuery.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions } from '../../composables/useOptions.js';
 import { notify } from '../../composables/useFeedback.js';
 import { uuid } from '../../lib/ids.js';
-import { businessToday, formatMoney, formatNumber, formatDateTime } from '../../lib/format.js';
+import { businessToday, formatMoney, formatNumber, formatDate, formatDateTime } from '../../lib/format.js';
 
+const route = useRoute();
 const today = businessToday();
 const tab = ref('nueva');
 const suppliers = useOptions('proveedores');
@@ -23,11 +28,59 @@ const products = useOptions('productos_simples');
 const packs = useOptions('empaques');
 const locations = useOptions('ubicaciones');
 const list = useListQuery(listPurchases, { defaults: { q: '', estado: '' }, pageSize: 10 });
-const line = () => ({ id_producto: '', id_empaque: '', cantidad: 1, costo: '', lote: { codigo_lote: '', fecha_ingreso: today, fecha_caducidad: '' } });
+const line = (id_producto = '') => ({ id_producto, id_empaque: '', cantidad: 1, costo: '', origen: '', id_lote: '', lote: { fecha_ingreso: today, fecha_caducidad: '' } });
 let requestKey = uuid();
-const form = useForm({ id_proveedor: '', modo: 'recibida', id_ubicacion: '', items: [line()] }, { validate });
-const unitsOf = l => (packs.items.value.find(p => p.value === l.id_empaque)?.unidades || 1) * (Number(l.cantidad) || 0);
+const form = useForm({ id_proveedor: route.query.proveedor || '', modo: 'recibida', id_ubicacion: '', items: [line(route.query.producto || '')] }, { validate });
+
+const packOf = id => packs.items.value.find(p => p.value === id);
+const unitsPer = l => packOf(l.id_empaque)?.unidades || 1;
+const unitsOf = l => unitsPer(l) * (Number(l.cantidad) || 0);
 const total = computed(() => form.values.items.reduce((s, l) => s + Math.round(Number(l.costo || 0) * 100) * (Number(l.cantidad) || 0), 0) / 100);
+const unitPackId = () => packs.items.value.find(p => Number(p.unidades) === 1)?.value || '';
+
+// Productos que vende el proveedor elegido, con su empaque y último precio.
+const catalog = ref([]);
+const showAll = ref(false);
+const relation = id => catalog.value.find(r => r.id_producto === id);
+const productOptions = computed(() => {
+  const all = products.items.value.filter(p => p.activo);
+  if (showAll.value || !catalog.value.length) return all;
+  const mine = new Set(catalog.value.map(r => r.id_producto));
+  return all.filter(p => mine.has(p.value));
+});
+watch(() => form.values.id_proveedor, async id => {
+  catalog.value = []; showAll.value = false;
+  if (!id) return;
+  try { catalog.value = await listSupplierProducts(id); } catch { catalog.value = []; }
+  form.values.items.forEach(proposePrice);
+}, { immediate: true });
+
+/** Propone empaque y precio según lo registrado para ese proveedor; el usuario puede cambiarlos. */
+function proposePrice(l) {
+  const r = relation(l.id_producto);
+  if (!l.id_producto) { l.origen = ''; return; }
+  if (r?.id_empaque) { l.id_empaque = r.id_empaque; l.costo = r.costo_empaque; l.origen = 'registrado'; }
+  else if (r?.costo_unitario) { l.id_empaque = l.id_empaque || unitPackId(); l.costo = (Number(r.costo_unitario) * unitsPer(l)).toFixed(2); l.origen = 'registrado'; }
+  else { l.origen = 'nuevo'; }
+}
+/** Al cambiar el empaque a mano, recalcula el precio desde el costo por botella conocido. */
+function packChanged(l) {
+  const r = relation(l.id_producto);
+  if (r?.id_empaque === l.id_empaque) l.costo = r.costo_empaque;
+  else if (r?.costo_unitario) l.costo = (Number(r.costo_unitario) * unitsPer(l)).toFixed(2);
+}
+
+// Lotes existentes de cada producto (para sumar mercadería a un lote que ya está en bodega).
+const lotsByProduct = ref({});
+async function loadLots(productId) {
+  if (!productId || lotsByProduct.value[productId]) return;
+  try { lotsByProduct.value = { ...lotsByProduct.value, [productId]: await listLots(productId) }; } catch { /* sin lotes: solo lote nuevo */ }
+}
+const lotsFor = productId => (lotsByProduct.value[productId] || []).filter(l => !l.vencido);
+const lotLabel = l => `${l.codigo_lote} · ${l.fecha_caducidad ? 'vence ' + formatDate(l.fecha_caducidad) : 'sin caducidad'} · ${formatNumber(l.cantidad)} en bodega`;
+function productChanged(l) { l.id_lote = ''; proposePrice(l); loadLots(l.id_producto); }
+const requiresExpiry = l => relation(l.id_producto)?.requiere_caducidad === true;
+if (route.query.producto) loadLots(route.query.producto);
 
 function validate(v) {
   const e = {};
@@ -38,29 +91,33 @@ function validate(v) {
     if (!l.id_producto) e[`items.${i}.id_producto`] = 'Elige el producto.';
     else if (seen.has(l.id_producto)) e[`items.${i}.id_producto`] = 'Agrupa el mismo producto en una línea.';
     seen.add(l.id_producto);
+    if (!l.id_empaque) e[`items.${i}.id_empaque`] = 'Elige cómo viene (unidad, six pack, jaba…).';
     if (!Number.isInteger(Number(l.cantidad)) || Number(l.cantidad) < 1) e[`items.${i}.cantidad`] = 'Empaques enteros mayores que cero.';
     if (!/^\d{1,14}(\.\d{1,2})?$/.test(String(l.costo))) e[`items.${i}.costo`] = 'Costo en USD con hasta 2 decimales.';
-    if (v.modo === 'recibida') {
-      if (!l.lote.codigo_lote.trim()) e[`items.${i}.lote`] = 'Escribe el código de lote del proveedor.';
+    if (v.modo === 'recibida' && !l.id_lote) {
       if (l.lote.fecha_ingreso > today) e[`items.${i}.ingreso`] = 'El ingreso no puede ser futuro.';
       if (l.lote.fecha_caducidad && l.lote.fecha_caducidad <= today) e[`items.${i}.caducidad`] = 'No se recibe mercadería vencida.';
+      if (requiresExpiry(l) && !l.lote.fecha_caducidad) e[`items.${i}.caducidad`] = 'Este producto exige fecha de caducidad.';
     }
   });
   return e;
 }
+const lotPayload = l => l.id_lote ? { id_lote: l.id_lote } : { lote: { codigo_lote: null, fecha_ingreso: l.lote.fecha_ingreso, fecha_caducidad: l.lote.fecha_caducidad || null } };
 async function submit() {
   const v = form.values;
   const r = await form.submit(async () => registerPurchase({
     solicitud: requestKey, id_proveedor: v.id_proveedor, solo_orden: v.modo === 'orden', id_ubicacion: v.modo === 'recibida' ? v.id_ubicacion : undefined,
     items: v.items.map(l => ({
-      id_producto: l.id_producto, cantidad: Number(l.cantidad), costo: String(l.costo), unidades_por_compra: packs.items.value.find(p => p.value === l.id_empaque)?.unidades || 1,
-      lote: v.modo === 'recibida' ? { codigo_lote: l.lote.codigo_lote.trim(), fecha_ingreso: l.lote.fecha_ingreso, fecha_caducidad: l.lote.fecha_caducidad || null } : undefined,
+      id_producto: l.id_producto, cantidad: Number(l.cantidad), costo: String(l.costo), unidades_por_compra: unitsPer(l), id_empaque: l.id_empaque,
+      ...(v.modo === 'recibida' ? lotPayload(l) : {}),
     })),
   }));
   if (!r) return;
-  notify(v.modo === 'orden' ? `Orden de compra #${r.id_compra} registrada. Recíbela cuando llegue la mercadería.` : 'Compra recibida: el stock y el Kardex ya se actualizaron.');
+  notify(v.modo === 'orden' ? `Orden de compra #${r.id_compra} registrada. Recíbela cuando llegue la mercadería.` : 'Compra recibida: el lote, el stock y el Kardex ya se actualizaron.');
   requestKey = uuid();
+  lotsByProduct.value = {};
   form.reset({ id_proveedor: v.id_proveedor, modo: v.modo, id_ubicacion: v.id_ubicacion, items: [line()] });
+  catalog.value = await listSupplierProducts(v.id_proveedor).catch(() => catalog.value);
   tab.value = 'ordenes'; list.retry();
 }
 
@@ -70,20 +127,23 @@ let receiveKey = null;
 const receipt = useForm({ id_ubicacion: '', referencia: '', items: [] });
 function openReceipt(p) {
   receiving.value = p; receiveKey = uuid();
-  receipt.reset({ id_ubicacion: '', referencia: '', items: p.lineas.filter(l => l.cantidad > l.recibido).map(l => ({ ...l, recibir: l.cantidad - l.recibido, lote: { codigo_lote: '', fecha_ingreso: today, fecha_caducidad: '' } })) });
+  const pending = p.lineas.filter(l => l.cantidad > l.recibido);
+  pending.forEach(l => loadLots(l.id_producto));
+  receipt.reset({ id_ubicacion: '', referencia: '', items: pending.map(l => ({ ...l, recibir: l.cantidad - l.recibido, id_lote: '', lote: { fecha_ingreso: today, fecha_caducidad: '' } })) });
 }
 async function receive() {
   const v = receipt.values;
   const missing = {};
   if (!v.id_ubicacion) missing.id_ubicacion = 'Elige la ubicación.';
-  v.items.forEach((l, i) => { if (Number(l.recibir) > 0 && !l.lote.codigo_lote.trim()) missing[`items.${i}.lote`] = 'Código de lote obligatorio.'; if (l.requiere_caducidad && Number(l.recibir) > 0 && !l.lote.fecha_caducidad) missing[`items.${i}.caducidad`] = 'Este producto exige caducidad.'; });
+  v.items.forEach((l, i) => { if (l.requiere_caducidad && Number(l.recibir) > 0 && !l.id_lote && !l.lote.fecha_caducidad) missing[`items.${i}.caducidad`] = 'Este producto exige caducidad.'; });
   if (Object.keys(missing).length) { receipt.setErrors(missing); receipt.formError.value = 'Revisa los campos marcados.'; return; }
   const r = await receipt.submit(async () => receivePurchase({
     id_compra: receiving.value.id_compra, id_ubicacion: v.id_ubicacion, referencia: v.referencia || `Recepción orden ${receiving.value.id_compra} · ${receiveKey.slice(0, 8)}`,
-    items: v.items.filter(l => Number(l.recibir) > 0).map(l => ({ id_detalle_compra: l.id_detalle_compra, cantidad: String(l.recibir), lote: { codigo_lote: l.lote.codigo_lote.trim(), fecha_ingreso: l.lote.fecha_ingreso, fecha_caducidad: l.lote.fecha_caducidad || null } })),
+    items: v.items.filter(l => Number(l.recibir) > 0).map(l => ({ id_detalle_compra: l.id_detalle_compra, cantidad: String(l.recibir), ...lotPayload(l) })),
   }));
   if (!r) return;
   notify(`Orden #${receiving.value.id_compra} recibida. Revisa la entrada con costo en el Kardex.`);
+  lotsByProduct.value = {};
   receiving.value = null; list.retry();
 }
 const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', anulada: 'muted', borrador: 'muted' }[s] || 'muted');
@@ -113,27 +173,39 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
     </fieldset>
     <fieldset class="vstack gap-3">
       <legend>Productos</legend>
+      <p v-if="form.values.id_proveedor && catalog.length" class="small text-body-secondary" style="margin:0">
+        Se muestran los {{ catalog.length }} productos que vende este proveedor.
+        <label class="check d-inline-flex" style="margin-left:8px"><input v-model="showAll" class="form-check-input" type="checkbox"> Ver todos los productos</label>
+      </p>
+      <p v-else-if="form.values.id_proveedor" class="small text-body-secondary" style="margin:0">Este proveedor aún no tiene productos registrados: elige cualquiera y escribe el precio; se recordará para la próxima compra.</p>
       <div v-for="(l, i) in form.values.items" :key="i" class="card card-body vstack gap-3" style="box-shadow:none">
         <div class="grid-3" style="align-items:end">
           <FormField :id="'pu-p' + i" v-slot="{ attrs }" label="Producto (unidad mínima)" :error="form.errors[`items.${i}.id_producto`]" required>
-            <SearchSelect :id="attrs.id" v-model="l.id_producto" :options="products.items.value.filter(p => p.activo)" :invalid="!!form.errors[`items.${i}.id_producto`]" />
+            <SearchSelect :id="attrs.id" v-model="l.id_producto" :options="productOptions" :invalid="!!form.errors[`items.${i}.id_producto`]" @update:model-value="productChanged(l)" />
           </FormField>
-          <FormField :id="'pu-e' + i" v-slot="{ attrs }" label="Empaque del proveedor" hint="Six pack, jaba… se desglosa en unidades." :error="form.errors[`items.${i}.id_empaque`]">
-            <select v-bind="attrs" v-model="l.id_empaque" class="form-select"><option value="">Unidad suelta (1)</option><option v-for="p in packs.items.value.filter(x => x.activo)" :key="p.value" :value="p.value">{{ p.label }}</option></select>
+          <FormField :id="'pu-e' + i" v-slot="{ attrs }" label="¿Cómo viene?" hint="Six pack, jaba… se desglosa en botellas." :error="form.errors[`items.${i}.id_empaque`]" required>
+            <select v-bind="attrs" v-model="l.id_empaque" class="form-select" @change="packChanged(l)"><option value="">Elige el empaque…</option><option v-for="p in packs.items.value.filter(x => x.activo)" :key="p.value" :value="p.value">{{ p.label }}</option></select>
           </FormField>
           <FormField :id="'pu-c' + i" v-slot="{ attrs }" label="Cantidad de empaques" :error="form.errors[`items.${i}.cantidad`]" required>
             <input v-bind="attrs" v-model.number="l.cantidad" class="form-control" type="number" min="1" step="1" inputmode="numeric">
           </FormField>
-          <FormField :id="'pu-k' + i" v-slot="{ attrs }" label="Costo por empaque (USD)" :error="form.errors[`items.${i}.costo`]" required>
+          <FormField :id="'pu-k' + i" v-slot="{ attrs }" :label="`Precio por ${unitsPer(l) > 1 ? 'empaque' : 'unidad'} (USD)`" :hint="l.origen === 'registrado' ? 'Precio registrado con este proveedor; cámbialo si subió o bajó.' : l.origen === 'nuevo' ? 'Primera compra de este producto a este proveedor.' : ''" :error="form.errors[`items.${i}.costo`]" required>
             <input v-bind="attrs" v-model="l.costo" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
           </FormField>
           <template v-if="form.values.modo === 'recibida'">
-            <FormField :id="'pu-l' + i" v-slot="{ attrs }" label="Lote" :error="form.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
-            <FormField :id="'pu-i' + i" v-slot="{ attrs }" label="Fecha de ingreso" :error="form.errors[`items.${i}.ingreso`]" required><input v-bind="attrs" v-model="l.lote.fecha_ingreso" class="form-control" type="date" :max="today"></FormField>
-            <FormField :id="'pu-v' + i" v-slot="{ attrs }" label="Caducidad" hint="Obligatoria en gaseosas, cervezas y cócteles." :error="form.errors[`items.${i}.caducidad`]"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
+            <FormField :id="'pu-l' + i" v-slot="{ attrs }" label="Lote" :hint="l.id_lote ? 'Se suma al lote que ya está en bodega.' : 'El código se genera solo (L-fecha-número).'">
+              <select v-bind="attrs" v-model="l.id_lote" class="form-select">
+                <option value="">Lote nuevo (automático)</option>
+                <option v-for="x in lotsFor(l.id_producto)" :key="x.id_lote" :value="x.id_lote">{{ lotLabel(x) }}</option>
+              </select>
+            </FormField>
+            <template v-if="!l.id_lote">
+              <FormField :id="'pu-i' + i" v-slot="{ attrs }" label="Fecha de ingreso" :error="form.errors[`items.${i}.ingreso`]" required><input v-bind="attrs" v-model="l.lote.fecha_ingreso" class="form-control" type="date" :max="today"></FormField>
+              <FormField :id="'pu-v' + i" v-slot="{ attrs }" label="Caducidad" :hint="requiresExpiry(l) ? 'Obligatoria para este producto.' : 'Opcional.'" :error="form.errors[`items.${i}.caducidad`]" :required="requiresExpiry(l)"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
+            </template>
           </template>
         </div>
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 small"><span class="text-body-secondary">Entrarán <strong>{{ formatNumber(unitsOf(l)) }}</strong> unidades a {{ formatMoney((Number(l.costo) || 0) / ((packs.items.value.find(p => p.value === l.id_empaque)?.unidades) || 1)) }} c/u.</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 small"><span class="text-body-secondary">Entrarán <strong>{{ formatNumber(unitsOf(l)) }}</strong> botellas a {{ formatMoney((Number(l.costo) || 0) / unitsPer(l)) }} c/u.</span>
           <button v-if="form.values.items.length > 1" class="btn btn-sm btn-ghost" type="button" @click="form.values.items.splice(i, 1)">Quitar línea</button></div>
       </div>
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><button class="btn btn-sm btn-outline-secondary" type="button" @click="form.values.items.push(line())">+ Agregar producto</button><strong>Total {{ formatMoney(total) }}</strong></div>
@@ -167,8 +239,13 @@ const stateTone = s => ({ confirmada: 'warn', parcial: 'info', recibida: 'ok', a
       </FormField>
       <div v-for="(l, i) in receipt.values.items" :key="l.id_detalle_compra" class="grid-3" style="align-items:end;border-top:1px solid var(--edge);padding-top:8px">
         <FormField :id="'rc-q' + i" v-slot="{ attrs }" :label="`${l.producto} · pendiente ${l.cantidad - l.recibido}`" :error="receipt.errors[`items.${i}.cantidad`]"><input v-bind="attrs" v-model.number="l.recibir" class="form-control" type="number" min="0" :max="l.cantidad - l.recibido" step="any"></FormField>
-        <FormField :id="'rc-l' + i" v-slot="{ attrs }" label="Lote" :error="receipt.errors[`items.${i}.lote`]" required><input v-bind="attrs" v-model="l.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
-        <FormField :id="'rc-v' + i" v-slot="{ attrs }" label="Caducidad" :error="receipt.errors[`items.${i}.caducidad`]" :required="l.requiere_caducidad"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
+        <FormField :id="'rc-l' + i" v-slot="{ attrs }" label="Lote" :hint="l.id_lote ? 'Se suma al lote existente.' : 'Código automático.'">
+          <select v-bind="attrs" v-model="l.id_lote" class="form-select">
+            <option value="">Lote nuevo (automático)</option>
+            <option v-for="x in lotsFor(l.id_producto)" :key="x.id_lote" :value="x.id_lote">{{ lotLabel(x) }}</option>
+          </select>
+        </FormField>
+        <FormField v-if="!l.id_lote" :id="'rc-v' + i" v-slot="{ attrs }" label="Caducidad" :error="receipt.errors[`items.${i}.caducidad`]" :required="l.requiere_caducidad"><input v-bind="attrs" v-model="l.lote.fecha_caducidad" class="form-control" type="date" :min="today"></FormField>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2" style="justify-content:flex-end"><button class="btn btn-outline-secondary" type="button" @click="receiving = null">Cancelar</button><button class="btn btn-primary" type="submit" :disabled="receipt.submitting.value">Registrar recepción</button></div>
     </form>

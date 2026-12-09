@@ -56,7 +56,7 @@ test('Tarea 1: registrar un producto con presentación y proveedor real @hci', a
   const start = Date.now();
   await page.goto('/admin/productos/nuevo');
   await page.getByLabel('Nombre comercial').fill(`Ron prueba RDA3 ${stamp}`);
-  await page.getByLabel('SKU').fill(`E2E-RON-${stamp}`);
+  await expect(page.getByLabel('SKU (automático)')).toHaveValue(/^MCH-\d{4}$/);
   await page.getByRole('combobox', { name: 'Marca' }).fill('Zhumir');
   await page.getByRole('option', { name: 'Zhumir', exact: true }).click();
   await page.getByRole('combobox', { name: 'Presentación' }).fill('700');
@@ -66,30 +66,33 @@ test('Tarea 1: registrar un producto con presentación y proveedor real @hci', a
   await page.getByRole('button', { name: '+ Agregar proveedor' }).click();
   await page.getByRole('combobox', { name: 'Proveedor' }).fill('Zhumir (prueba)');
   await page.getByRole('option', { name: /Destilería Zhumir/ }).click();
-  await page.getByLabel('Costo unitario (USD)').fill('7.10');
+  await page.getByLabel('¿Cómo te lo vende?').selectOption({ label: 'Six pack (6 u.)' });
+  await page.getByLabel('Precio del empaque (USD)').fill('42.60');
+  await expect(page.getByText(/= \$7,10 por botella/)).toBeVisible();
   await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(page.getByText(/Producto guardado/)).toBeVisible();
+  await expect(page.getByText(/Producto creado con el SKU MCH-\d{4}/)).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/productos\/\d+$/);
   timings.registrar_producto_ms = Date.now() - start;
   await expect(page.getByText(/No tiene unidades disponibles/)).toBeVisible(); // diagnóstico: se ve pero sin stock
   await shot(page, '02-producto-guardado-diagnostico');
 });
 
-test('errores junto al campo y datos conservados al fallar (SKU duplicado)', async ({ page }) => {
+test('errores junto al campo y datos conservados al fallar', async ({ page }) => {
   await login(page, admin);
   await page.goto('/admin/productos/nuevo');
   await page.getByRole('button', { name: 'Guardar producto' }).click();
   await expect(page.locator('#nombre-error')).toBeVisible();
   await expect(page.locator('#nombre')).toBeFocused();
   await page.getByLabel('Nombre comercial').fill('Duplicado de prueba');
-  await page.getByLabel('SKU').fill('RDA3-COCA-500');
   await page.getByRole('combobox', { name: 'Marca' }).fill('Coca');
   await page.getByRole('option', { name: 'Coca-Cola' }).click();
   await page.getByRole('combobox', { name: 'Presentación' }).fill('500');
   await page.getByRole('option', { name: /Botella 500 ml/ }).first().click();
-  await page.getByLabel('Precio de venta (USD)').fill('1.10');
+  await page.getByLabel('Precio de venta (USD)').fill('1.999');
+  await page.getByRole('button', { name: '+ Agregar proveedor' }).click();
   await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(page.locator('#sku-error')).toBeVisible();
+  await expect(page.locator('#precio-error')).toBeVisible();
+  await expect(page.locator('#emp-0-error')).toBeVisible(); // falta indicar cómo lo vende el proveedor
   await expect(page.getByLabel('Nombre comercial')).toHaveValue('Duplicado de prueba');
   await shot(page, '03-error-por-campo');
 });

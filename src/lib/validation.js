@@ -37,10 +37,11 @@ const sku = /^[A-Za-z0-9][A-Za-z0-9._-]{2,59}$/;
 const money = /^\d{1,6}(\.\d{1,2})?$/;
 
 /** Mismas reglas que server/lib/product-rules.js; las claves coinciden con error.fields del backend. */
-export function validateProduct(v, { today } = {}) {
+export function validateProduct(v) {
   const e = {};
   if (!text(v.nombre, 180) || String(v.nombre).trim().length < 3) e.nombre = 'El nombre debe tener entre 3 y 180 caracteres.';
-  if (!sku.test(String(v.sku || '').trim())) e.sku = 'SKU de 3 a 60 caracteres: letras, números, punto, guion o guion bajo.';
+  // El SKU lo asigna el servidor al crear (MCH-0001…); solo se valida si ya existe.
+  if (!blank(v.sku) && !sku.test(String(v.sku).trim())) e.sku = 'SKU de 3 a 60 caracteres: letras, números, punto, guion o guion bajo.';
   if (!v.id_marca) e.id_marca = 'Selecciona la marca.';
   if (!v.id_presentacion) e.id_presentacion = 'Selecciona la presentación.';
   if (!money.test(String(v.precio_base ?? '')) || Number(v.precio_base) > 999999.99) e.precio_base = 'Precio en USD con hasta 2 decimales.';
@@ -48,7 +49,8 @@ export function validateProduct(v, { today } = {}) {
   if ((v.categorias || []).length > 10) e.categorias = 'Máximo 10 categorías.';
   (v.proveedores || []).forEach((p, i) => {
     if (!p.id_proveedor) e[`proveedores.${i}.id_proveedor`] = 'Selecciona el proveedor.';
-    if (!money.test(String(p.costo ?? ''))) e[`proveedores.${i}.costo`] = 'Costo en USD con hasta 2 decimales.';
+    if (!p.id_empaque) e[`proveedores.${i}.id_empaque`] = 'Elige cómo te lo vende (unidad, six pack, jaba…).';
+    if (!money.test(String(p.costo_empaque ?? ''))) e[`proveedores.${i}.costo_empaque`] = 'Precio del empaque en USD con hasta 2 decimales.';
   });
   const ids = (v.proveedores || []).map(p => p.id_proveedor).filter(Boolean);
   if (new Set(ids).size !== ids.length) e.proveedores = 'Un proveedor aparece dos veces.';
@@ -63,12 +65,6 @@ export function validateProduct(v, { today } = {}) {
     if (new Set(parts).size !== parts.length) e.componentes = 'Un componente aparece dos veces.';
   }
   if (!blank(v.imagen) && !/^(https:\/\/|assets\/)/.test(v.imagen)) e.imagen = 'Usa una URL https:// o una ruta assets/.';
-  const s = v.stock_inicial;
-  if (s && Number(s.cantidad) > 0) {
-    if (!s.id_ubicacion) e['stock_inicial.id_ubicacion'] = 'Elige dónde se guarda el stock inicial.';
-    if (s.lote?.fecha_caducidad && today && s.lote.fecha_caducidad <= today) e['stock_inicial.lote.fecha_caducidad'] = 'La caducidad debe ser posterior a hoy.';
-    if (v.requiere_caducidad_efectiva && !s.lote?.fecha_caducidad) e['stock_inicial.lote.fecha_caducidad'] = 'Esta categoría exige fecha de caducidad.';
-  }
   return e;
 }
 

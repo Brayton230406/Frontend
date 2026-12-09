@@ -12,6 +12,8 @@ const admin = { user: process.env.FLOW_ADMIN_USER, password: process.env.FLOW_AD
 const client = { user: process.env.FLOW_CLIENT_USER, email: process.env.FLOW_CLIENT_EMAIL, password: process.env.FLOW_CLIENT_PASSWORD };
 const shot = (page, name) => page.screenshot({ path: `docs/evidencias/flujo/${name}.png` });
 const day = (offset = 0) => new Date(Date.now() + offset * 86400000 - 5 * 3600000).toISOString().slice(0, 10); // Guayaquil
+/** Código de lote automático que asigna el servidor: L-AAAAMMDD-NN (consecutivo por producto y día). */
+const lot = (date, n = 1) => `L-${date.replaceAll('-', '')}-${String(n).padStart(2, '0')}`;
 
 test.use({ baseURL: BASE });
 test.describe.configure({ mode: 'serial' });
@@ -46,7 +48,8 @@ async function choose(select, text) {
   expect(value, `opción que contenga "${text}"`).toBeTruthy();
   await select.selectOption(value);
 }
-const productId = async (request, sku) => (await get(request, '/admin/productos?q=' + sku)).data.find(p => p.sku === sku).id_producto;
+// El SKU lo asigna el servidor (MCH-0001…): los productos se buscan por nombre.
+const productId = async (request, name) => (await get(request, '/admin/productos?q=' + encodeURIComponent(name))).data.find(p => p.nombre === name).id_producto;
 
 /** Alta en un catálogo de Configuración (formulario genérico con errores por campo). */
 async function createConfig(page, table, values) {
@@ -77,7 +80,7 @@ test('1 · catálogos base: unidad, almacén, ubicación, condición de pago, ca
   await asAdmin(page, '/admin/configuracion');
   await createConfig(page, 'unidad_medida', { nombre: 'Mililitro', simbolo: 'ml' });
   await createConfig(page, 'almacen', { nombre: 'Bodega central', direccion: 'Av. 10 de Agosto y Colón, Quito' });
-  await createConfig(page, 'ubicacion', { id_almacen: 'Bodega central', codigo: 'PERCHA-A1', descripcion: 'Percha de aguardientes' });
+  await createConfig(page, 'ubicacion', { id_almacen: 'Bodega central', descripcion: 'Percha de aguardientes' }); // código UB-01 automático
   await createConfig(page, 'condicion_pago', { nombre: 'Crédito 30 días', dias_credito: 30 });
   await createConfig(page, 'categoria', { nombre: 'Aguardientes', descripcion: 'Aguardientes de caña' });
   await createConfig(page, 'marca', { nombre: 'Zhumir', pais_origen: 'Ecuador' });
@@ -116,15 +119,16 @@ test('2 · proveedor con condición de pago y contacto', async ({ page, request 
 });
 
 const flavors = [
-  { nombre: 'Zhumir Coco 700 ml', sku: 'ZH-COCO-700', precio: '8.90', costo: '5.50' },
-  { nombre: 'Zhumir Pink 700 ml', sku: 'ZH-PINK-700', precio: '8.90', costo: '5.50' },
-  { nombre: 'Zhumir Maracuyá 700 ml', sku: 'ZH-MARA-700', precio: '8.90', costo: '5.50' },
+  // Dilcorp vende cada sabor por jaba de 12 a USD 66 → 5,50 por botella.
+  { nombre: 'Zhumir Coco 700 ml', precio: '8.90', empaque: 'Jaba o caja de 12', costoEmpaque: '66.00' },
+  { nombre: 'Zhumir Pink 700 ml', precio: '8.90', empaque: 'Jaba o caja de 12', costoEmpaque: '66.00' },
+  { nombre: 'Zhumir Maracuyá 700 ml', precio: '8.90', empaque: 'Jaba o caja de 12', costoEmpaque: '66.00' },
 ];
 
-async function productBase(page, { nombre, sku, precio, presentacion = 'Botella 700 ml' }) {
+async function productBase(page, { nombre, precio, presentacion = 'Botella 700 ml' }) {
   await page.goto('/admin/productos/nuevo');
   await page.getByLabel('Nombre comercial').fill(nombre);
-  await page.getByLabel('SKU').fill(sku);
+  await expect(page.getByLabel('SKU (automático)')).toHaveValue(/^MCH-\d{4}$/); // no se escribe: se asigna en orden
   await pick(page, 'Marca', 'Zhumir');
   await pick(page, 'Presentación', presentacion.split(' ')[0], new RegExp(presentacion.replace(/[()×]/g, '.')));
   await page.getByLabel('Precio de venta (USD)').fill(precio);
@@ -137,39 +141,44 @@ test('3 · tres sabores simples con proveedor real y política heredada', async 
     await productBase(page, f);
     await page.getByRole('button', { name: '+ Agregar proveedor' }).click();
     await pick(page, 'Proveedor', 'Dilcorp', /Dilcorp Distribuidora/);
-    await page.getByLabel('Costo unitario (USD)').fill(f.costo);
+    await choose(page.getByLabel('¿Cómo te lo vende?'), f.empaque);
+    await page.getByLabel('Precio del empaque (USD)').fill(f.costoEmpaque);
+    await expect(page.getByText(/= \$5,50 por botella/)).toBeVisible();
     await page.getByRole('button', { name: 'Guardar producto' }).click();
-    await expect(page.getByText(/Producto guardado/)).toBeVisible();
+    await expect(page.getByText(/Producto creado con el SKU MCH-\d{4}/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Registrar su primera compra' })).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/productos\/\d+$/);
     await expect(page.getByText(/No tiene unidades disponibles/)).toBeVisible(); // visible pero sin stock aún
   }
   await shot(page, '03-sabor-sin-stock');
-  const list = (await get(request, '/admin/productos?q=ZH-')).data;
-  expect(list.map(p => p.sku).sort()).toEqual(['ZH-COCO-700', 'ZH-MARA-700', 'ZH-PINK-700']);
+  const list = (await get(request, '/admin/productos?q=Zhumir')).data.filter(p => flavors.some(f => f.nombre === p.nombre));
+  expect(list).toHaveLength(3);
+  const numbers = list.map(p => Number(/^MCH-(\d{4})$/.exec(p.sku)[1])).sort((a, b) => a - b);
+  expect(numbers[2] - numbers[0]).toBe(2); // SKU consecutivos, sin escribirlos
   for (const p of list) expect(p.politica).toBe('FIFO'); // heredada de Aguardientes
 });
 
 test('4 · caja surtida x12 (4 Coco, 4 Pink, 4 Maracuyá): armada al vender y lista para regalar', async ({ page, request }) => {
   await asAdmin(page, '/admin/productos');
   for (const kit of [
-    { nombre: 'Caja surtida Zhumir x12', sku: 'ZH-CAJA-12', precio: '99.00', modo: 'armar_al_vender' },
-    { nombre: 'Caja Zhumir x12 lista para regalar', sku: 'ZH-REGALO-12', precio: '104.00', modo: 'stock_propio' },
+    { nombre: 'Caja surtida Zhumir x12', precio: '99.00', modo: 'armar_al_vender' },
+    { nombre: 'Caja Zhumir x12 lista para regalar', precio: '104.00', modo: 'stock_propio' },
   ]) {
     await productBase(page, { ...kit, presentacion: 'Caja surtida 12 × 700 ml' });
     await page.getByRole('radio', { name: /Compuesto/ }).check();
     await page.locator(`input[type=radio][value=${kit.modo}]`).check();
     for (const [i, f] of flavors.entries()) {
       if (i > 0 || !(await page.getByRole('combobox', { name: 'Componente' }).count())) await page.getByRole('button', { name: '+ Agregar componente' }).click();
-      await page.getByRole('combobox', { name: 'Componente' }).nth(i).fill(f.sku);
+      await page.getByRole('combobox', { name: 'Componente' }).nth(i).fill(f.nombre.split(' ')[1]);
       await page.getByRole('option', { name: new RegExp(f.nombre) }).first().click();
       await page.getByLabel('Unidades por caja').nth(i).fill('4');
     }
     await page.getByRole('button', { name: 'Guardar producto' }).click();
-    await expect(page.getByText(/Producto guardado/)).toBeVisible();
+    await expect(page.getByText(/Producto creado con el SKU/)).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/productos\/\d+$/);
   }
   await shot(page, '04-caja-compuesta');
-  const kit = (await get(request, '/admin/productos/' + await productId(request, 'ZH-CAJA-12'))).data;
+  const kit = (await get(request, '/admin/productos/' + await productId(request, 'Caja surtida Zhumir x12'))).data;
   expect(kit.componentes_detalle.map(c => Number(c.cantidad))).toEqual([4, 4, 4]);
   expect(kit.modo_compuesto).toBe('armar_al_vender');
 });
@@ -178,15 +187,18 @@ async function purchase(page, lines, ingreso) {
   await page.goto('/admin/compras');
   await pick(page, 'Proveedor', 'Dilcorp', /Dilcorp Distribuidora/);
   await page.getByRole('radio', { name: 'Mercadería recibida ahora' }).check();
-  await choose(page.getByLabel('Ubicación de destino'), 'PERCHA-A1');
+  await choose(page.getByLabel('Ubicación de destino'), 'Percha de aguardientes (UB-01)');
   for (const [i, l] of lines.entries()) {
     if (i > 0) await page.getByRole('button', { name: '+ Agregar producto' }).click();
-    await page.getByRole('combobox', { name: 'Producto (unidad mínima)' }).nth(i).fill(l.sku);
-    await page.getByRole('option', { name: new RegExp(l.sku) }).first().click();
-    await choose(page.getByLabel('Empaque del proveedor').nth(i), l.empaque);
+    await page.getByRole('combobox', { name: 'Producto (unidad mínima)' }).nth(i).fill(l.nombre.split(' ')[1]);
+    await page.getByRole('option', { name: new RegExp(l.nombre) }).first().click();
+    // Empaque y precio llegan solos desde lo registrado con el proveedor (jaba de 12 a USD 66).
+    await expect(page.locator('#pu-e' + i)).toHaveValue(/\d+/);
+    await expect(page.locator('#pu-k' + i)).toHaveValue(l.propuesto || '66.00');
+    await choose(page.locator('#pu-e' + i), l.empaque); // si llega otro empaque, el precio se recalcula desde 5,50 por botella
     await page.getByLabel('Cantidad de empaques').nth(i).fill(String(l.paquetes));
-    await page.getByLabel('Costo por empaque (USD)').nth(i).fill(l.costo);
-    await page.getByLabel('Lote').nth(i).fill(l.lote);
+    await expect(page.locator('#pu-k' + i)).toHaveValue(l.costo);
+    await expect(page.locator('#pu-l' + i)).toHaveValue(''); // lote nuevo con código automático
     await page.getByLabel('Fecha de ingreso').nth(i).fill(ingreso);
   }
 }
@@ -194,23 +206,24 @@ async function purchase(page, lines, ingreso) {
 test('5 · compra por jabas y six packs: se desglosa en botellas con costo unitario', async ({ page, request }) => {
   await asAdmin(page, '/admin/compras');
   await purchase(page, [
-    { sku: 'ZH-COCO-700', empaque: 'Jaba o caja de 12', paquetes: 2, costo: '66.00', lote: 'ZH-COCO-L1' },
-    { sku: 'ZH-PINK-700', empaque: 'Jaba o caja de 12', paquetes: 1, costo: '66.00', lote: 'ZH-PINK-L1' },
-    { sku: 'ZH-MARA-700', empaque: 'Six pack', paquetes: 1, costo: '33.00', lote: 'ZH-MARA-L1' },
+    { nombre: 'Zhumir Coco 700 ml', empaque: 'Jaba o caja de 12', paquetes: 2, costo: '66.00' },
+    { nombre: 'Zhumir Pink 700 ml', empaque: 'Jaba o caja de 12', paquetes: 1, costo: '66.00' },
+    { nombre: 'Zhumir Maracuyá 700 ml', empaque: 'Six pack', paquetes: 1, costo: '33.00' },
   ], day(-2));
   await expect(page.getByText('Total $231,00')).toBeVisible();
   await shot(page, '05-compra-por-jabas');
   await page.getByRole('button', { name: 'Registrar compra recibida' }).dblclick(); // doble clic: una sola compra
-  await expect(page.getByText(/Compra recibida: el stock y el Kardex/).first()).toBeVisible();
+  await expect(page.getByText(/Compra recibida: el lote, el stock y el Kardex/).first()).toBeVisible();
   // Segunda compra días después: otro six pack de Maracuyá en un lote nuevo (para probar FIFO entre lotes).
-  await purchase(page, [{ sku: 'ZH-MARA-700', empaque: 'Six pack', paquetes: 1, costo: '33.00', lote: 'ZH-MARA-L2' }], day(0));
+  // Compras recuerda el último empaque y precio pagado a este proveedor: ahora propone six pack a USD 33.
+  await purchase(page, [{ nombre: 'Zhumir Maracuyá 700 ml', empaque: 'Six pack', paquetes: 1, costo: '33.00', propuesto: '33.00' }], day(0));
   await page.getByRole('button', { name: 'Registrar compra recibida' }).click();
-  await expect(page.getByText(/Compra recibida: el stock y el Kardex/).first()).toBeVisible();
+  await expect(page.getByText(/Compra recibida: el lote, el stock y el Kardex/).first()).toBeVisible();
 
   expect((await get(request, '/admin/compras')).meta.total).toBe(2);
-  const expected = { 'ZH-COCO-700': 24, 'ZH-PINK-700': 12, 'ZH-MARA-700': 12 };
-  for (const [sku, units] of Object.entries(expected)) {
-    const id = await productId(request, sku);
+  const expected = { 'Zhumir Coco 700 ml': 24, 'Zhumir Pink 700 ml': 12, 'Zhumir Maracuyá 700 ml': 12 };
+  for (const [name, units] of Object.entries(expected)) {
+    const id = await productId(request, name);
     const entries = (await get(request, `/admin/kardex?producto=${id}&limit=50`)).data;
     expect(entries.reduce((s, m) => s + Number(m.cantidad), 0)).toBe(units);
     for (const m of entries) { expect(Number(m.costo_unitario)).toBe(5.5); expect(Number(m.costo_total)).toBe(m.cantidad * 5.5); } // 66/12 y 33/6
@@ -219,11 +232,11 @@ test('5 · compra por jabas y six packs: se desglosa en botellas con costo unita
 
 test('6 · inventario: botellas por lote, FIFO heredado y caja limitada por el sabor escaso', async ({ page, request }) => {
   await asAdmin(page, '/admin/inventario');
-  await pick(page, 'Producto', 'ZH-MARA', /Zhumir Maracuyá/);
+  await pick(page, 'Producto', 'Maracuy', /Zhumir Maracuyá/);
   await expect(page.getByText('FIFO').first()).toBeVisible();
-  const rows = page.getByRole('row', { name: /ZH-MARA-L/ });
+  const rows = page.getByRole('row', { name: /L-\d{8}-\d{2}/ });
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText('ZH-MARA-L1'); // ingresó antes → sale primero
+  await expect(rows.first()).toContainText(lot(day(-2))); // ingresó antes → sale primero
   await expect(rows.first()).toContainText('Sale primero');
   await shot(page, '06-inventario-maracuya-fifo');
   const kit = (await (await request.get(API + '/productos?q=Caja%20surtida')).json()).data.find(p => p.name === 'Caja surtida Zhumir x12');
@@ -232,11 +245,11 @@ test('6 · inventario: botellas por lote, FIFO heredado y caja limitada por el s
 
 test('7 · armar 1 caja lista para regalar descuenta 4 de cada sabor por FIFO', async ({ page, request }) => {
   await asAdmin(page, '/admin/inventario');
-  await pick(page, 'Producto', 'ZH-REGALO', /Caja Zhumir x12 lista para regalar/);
+  await pick(page, 'Producto', 'regalar', /Caja Zhumir x12 lista para regalar/);
   await page.getByRole('button', { name: /Armar/ }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Cajas a armar').fill('1');
-  await choose(dialog.getByLabel('Ubicación de las cajas'), 'PERCHA-A1');
+  await choose(dialog.getByLabel('Ubicación de las cajas'), 'Percha de aguardientes (UB-01)');
   await dialog.getByRole('button', { name: /Armar/ }).last().click();
   await expect(dialog.getByText(/armad/i).first()).toBeVisible();
   await shot(page, '07-armado-caja-regalo');
@@ -248,7 +261,7 @@ test('7 · armar 1 caja lista para regalar descuenta 4 de cada sabor por FIFO', 
   expect(stock('Zhumir Maracuyá 700 ml')).toBe(8);
   expect(stock('Caja surtida Zhumir x12')).toBe(2); // min(20/4, 8/4, 8/4)
   // Costo del lote armado = componentes consumidos (4 + 4 + 4 botellas a 5,50) ÷ 1 caja = 66,00.
-  const regalo = await productId(request, 'ZH-REGALO-12');
+  const regalo = await productId(request, 'Caja Zhumir x12 lista para regalar');
   const entry = (await get(request, `/admin/kardex?producto=${regalo}&tipo=${encodeURIComponent('Entrada por armado')}`)).data[0];
   expect(entry.codigo_lote).toMatch(/^ARM-\d+$/);
   expect([Number(entry.costo_unitario), Number(entry.costo_total)]).toEqual([66, 66]);
@@ -294,11 +307,12 @@ test('9 · reservas por lote FIFO: Maracuyá toma 2 del lote viejo y 2 del nuevo
   const order = (await get(request, '/admin/pedidos')).data[0];
   const detail = (await get(request, '/admin/pedidos/' + order.id_pedido)).data;
   const byLot = {};
-  for (const r of detail.detalles.flatMap(l => l.reservas.filter(x => x.activa))) byLot[r.lote] = (byLot[r.lote] || 0) + Number(r.cantidad);
-  // Coco: 6 sueltas + 4 de la caja. Maracuyá: al lote viejo le quedaban 2 tras el armado → 2 de L1 y 2 de L2.
-  expect(byLot).toEqual({ 'ZH-COCO-L1': 10, 'ZH-PINK-L1': 4, 'ZH-MARA-L1': 2, 'ZH-MARA-L2': 2 });
-  const caja = detail.detalles.find(l => l.sku === 'ZH-CAJA-12');
-  expect(caja.reservas.map(r => r.lote)).toEqual(['ZH-COCO-L1', 'ZH-PINK-L1', 'ZH-MARA-L1', 'ZH-MARA-L2']);
+  for (const r of detail.detalles.flatMap(l => l.reservas.filter(x => x.activa))) byLot[`${r.producto} · ${r.lote}`] = (byLot[`${r.producto} · ${r.lote}`] || 0) + Number(r.cantidad);
+  // Coco: 6 sueltas + 4 de la caja. Maracuyá: al lote viejo le quedaban 2 tras el armado → 2 del primero y 2 del segundo.
+  const [old, recent] = [lot(day(-2)), lot(day(0))];
+  expect(byLot).toEqual({ [`Zhumir Coco 700 ml · ${old}`]: 10, [`Zhumir Pink 700 ml · ${old}`]: 4, [`Zhumir Maracuyá 700 ml · ${old}`]: 2, [`Zhumir Maracuyá 700 ml · ${recent}`]: 2 });
+  const caja = detail.detalles.find(l => l.nombre === 'Caja surtida Zhumir x12');
+  expect(caja.reservas.map(r => r.lote)).toEqual([old, old, old, recent]);
   await asAdmin(page, '/admin/pedidos/' + order.id_pedido);
   await expect(page.getByRole('heading', { name: 'Productos y lotes reservados' })).toBeVisible();
   await shot(page, '10-pedido-reservas-fifo');
@@ -319,8 +333,8 @@ test('10 · despachar descuenta los lotes reservados y escribe el Kardex', async
   expect(stock('Zhumir Maracuyá 700 ml')).toBe(4);
   expect(stock('Caja surtida Zhumir x12')).toBe(1);
   await page.goto('/admin/kardex');
-  await pick(page, 'Producto', 'ZH-MARA', /Zhumir Maracuyá/);
-  await expect(page.getByRole('row', { name: /ZH-MARA-L2/ }).first()).toBeVisible();
+  await pick(page, 'Producto', 'Maracuy', /Zhumir Maracuyá/);
+  await expect(page.getByRole('row', { name: new RegExp(lot(day(0))) }).first()).toBeVisible();
   // Kardex con costo: cada salida (venta o armado) se valora al costo de compra de su lote (5,50 por botella).
   const out = (await get(request, '/admin/kardex?tipo=' + encodeURIComponent('Salida por venta') + '&limit=50')).data;
   expect(out.reduce((n, m) => n + m.cantidad, 0)).toBe(18); // 6 Coco sueltas + 12 botellas de la caja surtida

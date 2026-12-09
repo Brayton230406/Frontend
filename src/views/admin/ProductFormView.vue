@@ -8,27 +8,25 @@ import SearchSelect from '../../components/SearchSelect.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import DataState from '../../components/DataState.vue';
 import QuickCreate from '../../components/QuickCreate.vue';
-import { getProduct, saveProduct } from '../../services/products.service.js';
+import { getProduct, saveProduct, nextSku } from '../../services/products.service.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions, selectableOptions } from '../../composables/useOptions.js';
 import { notify, confirmAction } from '../../composables/useFeedback.js';
 import { validateProduct } from '../../lib/validation.js';
-import { businessToday, formatDate, formatNumber, formatMoney } from '../../lib/format.js';
+import { formatDate, formatNumber, formatMoney } from '../../lib/format.js';
 import { publicationTone, diagnosis, policyHelp } from '../../lib/catalog.js';
 
 const route = useRoute();
 const router = useRouter();
 const refreshSummary = inject('refreshSummary', () => {});
 const editing = computed(() => Boolean(route.params.id));
-const today = businessToday();
-const opts = Object.fromEntries(['marcas', 'presentaciones', 'categorias', 'proveedores', 'ubicaciones', 'productos_simples', 'politicas'].map(n => [n, useOptions(n)]));
+const opts = Object.fromEntries(['marcas', 'presentaciones', 'categorias', 'proveedores', 'empaques', 'productos_simples', 'politicas'].map(n => [n, useOptions(n)]));
 const blank = {
   nombre: '', sku: '', descripcion: '', id_marca: '', id_presentacion: '', precio_base: '', imagen: '',
   activo: true, publicado: true, categorias: [], proveedores: [], politica_salida: '', requiere_caducidad: '',
   tipo: 'simple', modo_compuesto: '', componentes: [],
-  stock_inicial: { cantidad: '', id_ubicacion: '', lote: { codigo_lote: '', fecha_caducidad: '' } },
 };
-const form = useForm(blank, { validate: v => validateProduct({ ...v, requiere_caducidad_efectiva: effectiveExpiry.value }, { today }) });
+const form = useForm(blank, { validate: v => validateProduct(v) });
 const root = ref(null);
 const detail = ref(null);
 const loadError = ref(null);
@@ -37,9 +35,13 @@ const snapshot = ref(JSON.stringify(blank));
 const dirty = computed(() => JSON.stringify(form.values) !== snapshot.value);
 const markClean = () => { snapshot.value = JSON.stringify(form.values); };
 const categoryFilter = ref('');
+const skuPreview = ref(null);
+async function loadSkuPreview() {
+  try { skuPreview.value = await nextSku(); } catch { skuPreview.value = null; }
+}
 
 async function load() {
-  if (!editing.value) { form.reset(blank); detail.value = null; markClean(); return; }
+  if (!editing.value) { form.reset(blank); detail.value = null; markClean(); loadSkuPreview(); return; }
   loading.value = true; loadError.value = null;
   try {
     const data = await getProduct(route.params.id);
@@ -49,7 +51,11 @@ async function load() {
       nombre: data.nombre, sku: data.sku, descripcion: data.descripcion || '', id_marca: data.id_marca, id_presentacion: data.id_presentacion,
       precio_base: data.precio_base, imagen: data.imagen || '', activo: data.activo, publicado: data.publicado,
       categorias: data.categorias_detalle.map(c => c.id_categoria),
-      proveedores: data.proveedores_detalle.map(p => ({ id_proveedor: p.id_proveedor, costo: p.costo, codigo_proveedor: p.codigo_proveedor || '' })),
+      proveedores: data.proveedores_detalle.map(p => ({
+        id_proveedor: p.id_proveedor, codigo_proveedor: p.codigo_proveedor || '',
+        // Sin empaque guardado (productos antiguos): se muestra como unidad suelta con su costo por botella.
+        id_empaque: p.id_empaque || unitPackId(), costo_empaque: p.costo_empaque ?? p.costo,
+      })),
       politica_salida: data.politica_propia || '', requiere_caducidad: data.requiere_caducidad_propia === null ? '' : String(data.requiere_caducidad_propia),
       tipo: data.tipo, modo_compuesto: data.modo_compuesto || '',
       componentes: data.componentes_detalle.map(c => ({ id_componente: c.id_componente, cantidad: c.cantidad })),
@@ -68,27 +74,37 @@ const inherited = computed(() => {
   return { politica: withPolicy?.politica_salida || (expires ? 'FEFO' : 'FIFO'), origen: withPolicy ? `categoría ${withPolicy.label}` : 'regla general', caducidad: expires };
 });
 const effectivePolicy = computed(() => form.values.politica_salida || inherited.value.politica);
-const effectiveExpiry = computed(() => form.values.requiere_caducidad === '' ? inherited.value.caducidad : form.values.requiere_caducidad === 'true');
 const componentOptions = computed(() => opts.productos_simples.items.value.filter(o => o.value !== route.params.id));
-const presentation = computed(() => opts.presentaciones.items.value.find(p => p.value === form.values.id_presentacion));
 const status = computed(() => detail.value?.estado_catalogo);
 
-function addSupplier() { form.values.proveedores.push({ id_proveedor: '', costo: '', codigo_proveedor: '' }); }
+const packs = computed(() => opts.empaques.items.value.filter(p => p.activo));
+const packUnits = id => opts.empaques.items.value.find(p => p.value === id)?.unidades || 0;
+const unitPackId = () => opts.empaques.items.value.find(p => Number(p.unidades) === 1)?.value || '';
+/** Costo por botella que se guardará: precio del empaque ÷ unidades del empaque. */
+function unitCost(p) {
+  const units = packUnits(p.id_empaque);
+  const price = Number(String(p.costo_empaque).replace(',', '.'));
+  return units && Number.isFinite(price) && p.costo_empaque !== '' ? price / units : null;
+}
+// Los productos antiguos se cargan antes que la lista de empaques: completa la unidad suelta cuando llegue.
+watch(() => opts.empaques.items.value, () => form.values.proveedores.forEach(p => { if (!p.id_empaque) p.id_empaque = unitPackId(); }));
+function addSupplier() { form.values.proveedores.push({ id_proveedor: '', id_empaque: '', costo_empaque: '', codigo_proveedor: '' }); }
 function addComponent() { form.values.componentes.push({ id_componente: '', cantidad: 1 }); }
-async function setLocation(value) { await opts.ubicaciones.reload(); form.values.stock_inicial.id_ubicacion = value; }
+const needsStock = computed(() => editing.value && detail.value && !detail.value.lotes?.length && !(detail.value.tipo === 'compuesto' && detail.value.modo_compuesto === 'armar_al_vender'));
+const purchaseLink = computed(() => ({ path: '/admin/compras', query: { producto: route.params.id, ...(detail.value?.proveedores_detalle?.[0] ? { proveedor: detail.value.proveedores_detalle[0].id_proveedor } : {}) } }));
 async function created(listName, field, value) { await opts[listName].reload(); if (Array.isArray(form.values[field])) form.values[field].push(value); else form.values[field] = value; }
 
 function payload(v) {
   const body = {
-    nombre: v.nombre, sku: v.sku, descripcion: v.descripcion || null, id_marca: v.id_marca, id_presentacion: v.id_presentacion,
+    nombre: v.nombre, sku: editing.value ? v.sku : '', descripcion: v.descripcion || null, id_marca: v.id_marca, id_presentacion: v.id_presentacion,
     precio_base: String(v.precio_base).replace(',', '.'), imagen: v.imagen || null, activo: v.activo, publicado: v.publicado,
-    categorias: v.categorias, proveedores: v.proveedores.map(p => ({ id_proveedor: p.id_proveedor, costo: String(p.costo).replace(',', '.'), codigo_proveedor: p.codigo_proveedor || null })),
+    categorias: v.categorias,
+    // El código del proveedor no se pide: el servidor conserva el existente o usa el SKU.
+    proveedores: v.proveedores.map(p => ({ id_proveedor: p.id_proveedor, id_empaque: p.id_empaque, costo_empaque: String(p.costo_empaque).replace(',', '.'), codigo_proveedor: p.codigo_proveedor || null })),
     politica_salida: v.politica_salida || null, requiere_caducidad: v.requiere_caducidad === '' ? null : v.requiere_caducidad === 'true',
     tipo: v.tipo, modo_compuesto: v.tipo === 'compuesto' ? v.modo_compuesto : null,
     componentes: v.tipo === 'compuesto' ? v.componentes.map(c => ({ id_componente: c.id_componente, cantidad: Number(c.cantidad) })) : [],
   };
-  const s = v.stock_inicial;
-  if (!editing.value && Number(s.cantidad) > 0) body.stock_inicial = { cantidad: Number(s.cantidad), id_ubicacion: s.id_ubicacion, lote: s.lote.codigo_lote ? { codigo_lote: s.lote.codigo_lote, fecha_caducidad: s.lote.fecha_caducidad || null } : null };
   return body;
 }
 async function save() {
@@ -100,7 +116,7 @@ async function save() {
   markClean();
   refreshSummary();
   const label = saved.estado_catalogo?.etiqueta;
-  notify(`Producto guardado${label ? ` · ${label}` : ''}.`);
+  notify(editing.value ? `Producto guardado${label ? ` · ${label}` : ''}.` : `Producto creado con el SKU ${saved.sku}. Para tener stock, registra su primera compra al proveedor.`);
   if (!editing.value) router.replace({ name: 'admin-producto', params: { id: saved.id_producto } });
   else { detail.value = saved; await load(); }
 }
@@ -133,7 +149,9 @@ async function save() {
       <fieldset class="grid-2">
         <legend>Identificación</legend>
         <FormField id="nombre" v-slot="{ attrs }" label="Nombre comercial" :error="form.errors.nombre" required><input v-bind="attrs" v-model="form.values.nombre" class="form-control" maxlength="180"></FormField>
-        <FormField id="sku" v-slot="{ attrs }" label="SKU" hint="Código interno único; se guarda en mayúsculas." :error="form.errors.sku" required><input v-bind="attrs" v-model="form.values.sku" class="form-control" maxlength="60" style="text-transform:uppercase"></FormField>
+        <FormField id="sku" v-slot="{ attrs }" label="SKU (automático)" :hint="editing ? 'Código interno del producto. Se asignó automáticamente y no cambia.' : `Se asigna solo, en orden${skuPreview?.ultimo ? ` (el último fue ${skuPreview.ultimo})` : ''}. No tienes que escribirlo.`" :error="form.errors.sku">
+          <input v-bind="attrs" :value="editing ? form.values.sku : (skuPreview?.sku || 'Se asigna al guardar')" class="form-control" readonly>
+        </FormField>
         <FormField id="marca" v-slot="{ attrs }" label="Marca" :error="form.errors.id_marca" required>
           <SearchSelect :id="attrs.id" v-model="form.values.id_marca" :options="opts.marcas.items.value" :invalid="!!form.errors.id_marca" :describedby="attrs['aria-describedby']" />
           <QuickCreate table="marca" label="Marca" option-name="marcas" @created="v => created('marcas', 'id_marca', v)" />
@@ -189,21 +207,24 @@ async function save() {
 
       <fieldset class="vstack gap-3">
         <legend>Proveedores</legend>
-        <p class="text-body-secondary small" style="margin:0">Proveedores reales que venden este producto y su costo por unidad mínima. Un proveedor inactivo solo puede quedar si ya estaba asociado.</p>
+        <p class="text-body-secondary small" style="margin:0">Quién te vende este producto, en qué empaque y a qué precio. Con eso, Compras propone solo el empaque y el costo cada vez que le pidas a ese proveedor.</p>
         <p v-if="form.errors.proveedores" class="invalid-feedback field-error">{{ form.errors.proveedores }}</p>
-        <div v-for="(p, i) in form.values.proveedores" :key="i" class="grid-3" style="align-items:end">
-          <FormField :id="'prov-' + i" v-slot="{ attrs }" label="Proveedor" :error="form.errors[`proveedores.${i}.id_proveedor`]" required>
-            <SearchSelect :id="attrs.id" v-model="p.id_proveedor" :options="opts.proveedores.items.value" :invalid="!!form.errors[`proveedores.${i}.id_proveedor`]" :describedby="attrs['aria-describedby']" />
-          </FormField>
-          <FormField :id="'costo-' + i" v-slot="{ attrs }" label="Costo unitario (USD)" :error="form.errors[`proveedores.${i}.costo`]" required>
-            <input v-bind="attrs" v-model="p.costo" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
-          </FormField>
-          <div class="d-flex flex-wrap align-items-center gap-2" style="flex-wrap:nowrap;align-items:end">
-            <FormField :id="'codprov-' + i" v-slot="{ attrs }" label="Código del proveedor" :error="form.errors[`proveedores.${i}.codigo_proveedor`]">
-              <input v-bind="attrs" v-model="p.codigo_proveedor" class="form-control" maxlength="60">
+        <div v-for="(p, i) in form.values.proveedores" :key="i" class="vstack gap-1">
+          <div class="grid-3" style="align-items:end">
+            <FormField :id="'prov-' + i" v-slot="{ attrs }" label="Proveedor" :error="form.errors[`proveedores.${i}.id_proveedor`]" required>
+              <SearchSelect :id="attrs.id" v-model="p.id_proveedor" :options="opts.proveedores.items.value" :invalid="!!form.errors[`proveedores.${i}.id_proveedor`]" :describedby="attrs['aria-describedby']" />
             </FormField>
-            <button class="btn btn-ghost" type="button" :aria-label="'Quitar proveedor ' + (i + 1)" @click="form.values.proveedores.splice(i, 1)">✕</button>
+            <FormField :id="'emp-' + i" v-slot="{ attrs }" label="¿Cómo te lo vende?" :error="form.errors[`proveedores.${i}.id_empaque`]" required>
+              <select v-bind="attrs" v-model="p.id_empaque" class="form-select"><option value="">Elige el empaque…</option><option v-for="o in packs" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+            </FormField>
+            <div class="d-flex gap-2" style="align-items:end">
+              <FormField :id="'costo-' + i" v-slot="{ attrs }" :label="`Precio del ${packUnits(p.id_empaque) > 1 ? 'empaque' : 'producto'} (USD)`" :error="form.errors[`proveedores.${i}.costo_empaque`]" required>
+                <input v-bind="attrs" v-model="p.costo_empaque" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
+              </FormField>
+              <button class="btn btn-ghost" type="button" :aria-label="'Quitar proveedor ' + (i + 1)" @click="form.values.proveedores.splice(i, 1)">✕</button>
+            </div>
           </div>
+          <p v-if="unitCost(p) !== null && packUnits(p.id_empaque) > 1" class="small text-body-secondary" style="margin:0">= {{ formatMoney(unitCost(p)) }} por botella ({{ packUnits(p.id_empaque) }} unidades por empaque). Este es el costo que se usa en el inventario.</p>
         </div>
         <div><button class="btn btn-sm btn-outline-secondary" type="button" @click="addSupplier">+ Agregar proveedor</button> <RouterLink class="small" to="/admin/proveedores">Gestionar proveedores</RouterLink></div>
       </fieldset>
@@ -240,20 +261,10 @@ async function save() {
         </template>
       </fieldset>
 
-      <fieldset v-if="!editing" class="grid-2">
-        <legend>Stock inicial (opcional)</legend>
-        <FormField id="si-cant" v-slot="{ attrs }" :label="`Cantidad inicial${presentation?.simbolo ? '' : ''}`" hint="En unidades mínimas (botellas). Queda en el Kardex como Stock inicial." :error="form.errors['stock_inicial.cantidad']">
-          <input v-bind="attrs" v-model="form.values.stock_inicial.cantidad" class="form-control" type="number" min="0" step="1" inputmode="numeric">
-        </FormField>
-        <FormField id="si-ubi" v-slot="{ attrs }" label="Ubicación" :error="form.errors['stock_inicial.id_ubicacion']" :required="Number(form.values.stock_inicial.cantidad) > 0">
-          <select v-bind="attrs" v-model="form.values.stock_inicial.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in opts.ubicaciones.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
-          <QuickCreate table="ubicacion" label="Ubicación" option-name="ubicaciones" @created="setLocation" />
-        </FormField>
-        <FormField id="si-lote" v-slot="{ attrs }" label="Código de lote" :error="form.errors['stock_inicial.lote.codigo_lote']"><input v-bind="attrs" v-model="form.values.stock_inicial.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
-        <FormField id="si-cad" v-slot="{ attrs }" label="Fecha de caducidad" :hint="effectiveExpiry ? 'Obligatoria para este producto.' : 'Opcional.'" :error="form.errors['stock_inicial.lote.fecha_caducidad']" :required="effectiveExpiry && Number(form.values.stock_inicial.cantidad) > 0">
-          <input v-bind="attrs" v-model="form.values.stock_inicial.lote.fecha_caducidad" class="form-control" type="date" :min="today">
-        </FormField>
-      </fieldset>
+      <section v-if="needsStock" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-3" style="margin:0">
+        <span><strong>Este producto todavía no tiene stock.</strong> El stock entra con una compra al proveedor: así queda registrado el costo, el lote y la entrada en el Kardex.</span>
+        <RouterLink class="btn btn-primary btn-sm" :to="purchaseLink">Registrar su primera compra</RouterLink>
+      </section>
 
       <section v-if="detail?.lotes?.length" class="card card-body">
         <h2 style="font-size:1.4rem">Lotes en bodega</h2>

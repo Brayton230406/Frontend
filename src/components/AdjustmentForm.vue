@@ -36,7 +36,6 @@ function validate(v) {
   const errors = validateAdjustment({ ...v, id_existencia: newLot.value ? 'nuevo' : v.id_existencia }, { today, lot: lot.value, reason: reason.value });
   if (newLot.value) {
     if (!v.id_ubicacion) errors.id_ubicacion = 'Elige la ubicación.';
-    if (!v.lote.codigo_lote) errors['lote.codigo_lote'] = 'Escribe el código del lote.';
     if (props.product.requiere_caducidad && !v.lote.fecha_caducidad) errors['lote.fecha_caducidad'] = 'Este producto exige caducidad.';
   }
   return errors;
@@ -44,7 +43,7 @@ function validate(v) {
 async function submit() {
   const response = await form.submit(async v => {
     const body = { id_producto: v.id_producto, id_motivo_ajuste: v.id_motivo_ajuste, cantidad: String(v.cantidad), fecha_efectiva: v.fecha_efectiva, observacion: v.observacion, direccion: reason.value?.signo === 0 ? v.direccion : undefined };
-    if (newLot.value) Object.assign(body, { id_ubicacion: v.id_ubicacion, lote: { codigo_lote: v.lote.codigo_lote, fecha_caducidad: v.lote.fecha_caducidad || null } });
+    if (newLot.value) Object.assign(body, { id_ubicacion: v.id_ubicacion, lote: { codigo_lote: null, fecha_caducidad: v.lote.fecha_caducidad || null } }); // código automático L-fecha-NN
     else body.id_existencia = v.id_existencia;
     return await registerAdjustment(body, key);
   }, { root: root.value });
@@ -92,7 +91,7 @@ async function submit() {
       <FormField id="adj-ubi" v-slot="{ attrs }" label="Ubicación" :error="form.errors.id_ubicacion" required>
         <select v-bind="attrs" v-model="form.values.id_ubicacion" class="form-select"><option value="">Selecciona…</option><option v-for="o in locations.items.value" :key="o.value" :value="o.value">{{ o.label }}</option></select>
       </FormField>
-      <FormField id="adj-cod" v-slot="{ attrs }" label="Código de lote" :error="form.errors['lote.codigo_lote']" required><input v-bind="attrs" v-model="form.values.lote.codigo_lote" class="form-control" maxlength="80"></FormField>
+      <p class="small" style="margin:0"><strong>Código de lote:</strong> se genera solo al guardar (L-fecha-número).</p>
       <FormField id="adj-cad" v-slot="{ attrs }" label="Caducidad" :error="form.errors['lote.fecha_caducidad']" :required="product.requiere_caducidad"><input v-bind="attrs" v-model="form.values.lote.fecha_caducidad" class="form-control" type="date"></FormField>
     </div>
     <p v-if="reason?.requiere_lote_vencido" class="alert alert-info small" style="margin:0">La baja por caducidad solo acepta lotes vencidos a la fecha efectiva. Si el lote tiene reservas, se reasignan a otro lote vigente según {{ product.politica }}.</p>

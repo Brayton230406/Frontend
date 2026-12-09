@@ -9,3 +9,5 @@ export const saveProduct = (id, body) => data(id ? api.put('/admin/productos/' +
 /** Elimina el producto o lo desactiva si tiene historial; la respuesta indica qué ocurrió. */
 export const deleteProduct = id => data(api.del('/admin/productos/' + id));
 export const reactivateProduct = id => api.post(`/admin/productos/${id}/reactivacion`);
+/** Vista previa del siguiente SKU de la secuencia (MCH-0001…); el definitivo lo asigna el servidor al guardar. */
+export const nextSku = () => data(api.get('/admin/productos/siguiente-sku'));

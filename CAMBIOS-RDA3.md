@@ -78,6 +78,25 @@ npx playwright test flujo-desde-cero --project=escritorio
   - matriz por clases 12–16.
 - **Resultados de las pruebas:** lint 0 errores · Vitest 41/41 · build OK · Playwright 10/10 con axe.
 
+## Códigos automáticos y compras más simples (9 de diciembre de 2026)
+
+Pensado para un usuario final que no sabe de bases de datos: nada de inventar o recordar códigos.
+
+- **SKU automático:** el formulario muestra el siguiente de la secuencia (MCH-0001, MCH-0002…) y el servidor lo asigna al guardar.
+- **Código del proveedor:** ya no se pide; se usa el SKU.
+- **Empaque por proveedor:** en el producto se indica «¿Cómo te lo vende?» (unidad, six pack, jaba, caja) y el precio del empaque. El costo por botella se calcula y se muestra.
+- **Sin «stock inicial»** en el alta: el stock entra solo por Compras (costo, lote y Kardex). Después de crear, aparece el botón «Registrar su primera compra».
+- **Compras:**
+  - al elegir el proveedor se listan sus productos;
+  - al elegir el producto se proponen el empaque y el último precio pagado; si cambias el empaque, el precio se recalcula;
+  - el lote es una lista: «Lote nuevo (automático)», con código L-AAAAMMDD-NN, o un lote existente del producto.
+- **Ajuste con lote nuevo:** el código de lote también es automático.
+- **Catálogos secundarios:**
+  - cada tarjeta explica para qué sirve; se quitó el texto genérico «Alta, edición y baja con validación del servidor»;
+  - el código de las ubicaciones (UB-01…) y de los motivos de ajuste (desde el nombre) se genera solo;
+  - las ubicaciones se muestran con su descripción.
+- **Pruebas:** lint 0 · Vitest 41/41 · Playwright 12/12 (incluye `codigos-automaticos.spec.js`) · flujo desde cero 11/11 · build OK.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).

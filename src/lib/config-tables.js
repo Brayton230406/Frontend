@@ -17,7 +17,7 @@ export const configTables = {
     title: 'Motivos de ajuste', source: 'ext', key: 'id_motivo_ajuste',
     help: 'Motivos disponibles al ajustar inventario. Signo: −1 resta, +1 suma, 0 se decide en cada ajuste.',
     columns: [
-      { name: 'codigo', label: 'Código', required: true, hint: 'Mayúsculas y guion bajo.' },
+      { name: 'codigo', label: 'Código interno', required: true, auto: 'nombre' },
       { name: 'nombre', label: 'Nombre', required: true },
       { name: 'signo', label: 'Efecto', type: 'select', required: true, choices: [['-1', 'Resta (salida)'], ['1', 'Suma (entrada)'], ['0', 'Según conteo']] },
       { name: 'requiere_lote_vencido', label: 'Solo lotes vencidos', type: 'bool' },
@@ -29,10 +29,11 @@ export const configTables = {
     help: 'Cómo compra la tienda (six pack, jaba, caja). Al recibir se desglosa en unidades mínimas.',
     columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'unidades', label: 'Unidades', type: 'number', required: true }, { name: 'activo', label: 'Activo', type: 'bool' }],
   },
-  categoria: { title: 'Categorías', source: 'generic', key: 'id_categoria', option: 'categorias', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'descripcion', label: 'Descripción' }] },
-  marca: { title: 'Marcas', source: 'generic', key: 'id_marca', option: 'marcas', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'pais_origen', label: 'País de origen', choices: [['', 'Sin especificar'], ...countries] }] },
+  categoria: { title: 'Categorías', source: 'generic', key: 'id_categoria', option: 'categorias', help: 'Grupos de la tienda (whisky, cervezas, vinos…). El cliente filtra por ellas y definen la política de salida.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'descripcion', label: 'Descripción' }] },
+  marca: { title: 'Marcas', source: 'generic', key: 'id_marca', option: 'marcas', help: 'Fabricantes de los productos (Zhumir, Johnnie Walker…). Se eligen al crear un producto.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'pais_origen', label: 'País de origen', choices: [['', 'Sin especificar'], ...countries] }] },
   presentacion: {
     title: 'Presentaciones', source: 'generic', key: 'id_presentacion', option: 'presentaciones',
+    help: 'Tamaño de cada producto: botella 750 ml, lata 355 ml… Indica el contenido y cuántas unidades trae.',
     columns: [
       { name: 'nombre', label: 'Nombre', required: true },
       { name: 'id_unidad_medida', label: 'Unidad', type: 'ref', options: 'unidades', required: true },
@@ -40,12 +41,16 @@ export const configTables = {
       { name: 'unidades_pack', label: 'Unidades por empaque', type: 'number', required: true },
     ],
   },
-  unidad_medida: { title: 'Unidades de medida', source: 'generic', key: 'id_unidad_medida', option: 'unidades', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'simbolo', label: 'Símbolo', required: true }] },
-  almacen: { title: 'Almacenes', source: 'generic', key: 'id_almacen', option: 'almacenes', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'direccion', label: 'Dirección', required: true }] },
-  ubicacion: { title: 'Ubicaciones', source: 'generic', key: 'id_ubicacion', option: 'ubicaciones', columns: [{ name: 'id_almacen', label: 'Almacén', type: 'ref', options: 'almacenes', required: true }, { name: 'codigo', label: 'Código', required: true }, { name: 'descripcion', label: 'Descripción' }] },
-  condicion_pago: { title: 'Condiciones de pago', source: 'generic', key: 'id_condicion_pago', option: 'condiciones_pago', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'dias_credito', label: 'Días de crédito', type: 'number' }] },
-  metodo_pago: { title: 'Métodos de pago', source: 'generic', key: 'id_metodo_pago', option: 'metodos_pago', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'activo', label: 'Activo', type: 'bool' }] },
-  transportista: { title: 'Transportistas', source: 'generic', key: 'id_transportista', option: 'transportistas', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'telefono', label: 'Teléfono' }, { name: 'activo', label: 'Activo', type: 'bool' }] },
+  unidad_medida: { title: 'Unidades de medida', source: 'generic', key: 'id_unidad_medida', option: 'unidades', help: 'Mililitros, litros… Las usan las presentaciones para describir el contenido.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'simbolo', label: 'Símbolo', required: true }] },
+  almacen: { title: 'Almacenes', source: 'generic', key: 'id_almacen', option: 'almacenes', help: 'Bodegas o locales donde se guarda la mercadería.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'direccion', label: 'Dirección', required: true }] },
+  ubicacion: {
+    title: 'Ubicaciones', source: 'generic', key: 'id_ubicacion', option: 'ubicaciones',
+    help: 'Lugares dentro de cada almacén (percha, estante, cuarto frío). Al recibir una compra eliges dónde se guarda.',
+    columns: [{ name: 'id_almacen', label: 'Almacén', type: 'ref', options: 'almacenes', required: true }, { name: 'descripcion', label: 'Descripción', hint: 'Por ejemplo: Percha 3, cuarto frío.' }, { name: 'codigo', label: 'Código', required: true, auto: 'secuencia' }],
+  },
+  condicion_pago: { title: 'Condiciones de pago', source: 'generic', key: 'id_condicion_pago', option: 'condiciones_pago', help: 'Cómo pagas a cada proveedor: contado, crédito a 30 días…', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'dias_credito', label: 'Días de crédito', type: 'number' }] },
+  metodo_pago: { title: 'Métodos de pago', source: 'generic', key: 'id_metodo_pago', option: 'metodos_pago', help: 'Formas de pago que acepta la tienda (efectivo, tarjeta…). Desactiva una para dejar de ofrecerla.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'activo', label: 'Activo', type: 'bool' }] },
+  transportista: { title: 'Transportistas', source: 'generic', key: 'id_transportista', option: 'transportistas', help: 'Quién lleva los pedidos a domicilio.', columns: [{ name: 'nombre', label: 'Nombre', required: true }, { name: 'telefono', label: 'Teléfono' }, { name: 'activo', label: 'Activo', type: 'bool' }] },
   usuario: {
     title: 'Usuarios', source: 'generic', key: 'id_usuario', noCreate: true, noDelete: true,
     help: 'Las cuentas se crean con el registro (genera la contraseña cifrada). Aquí solo se edita el perfil o se desactiva.',
@@ -64,6 +69,21 @@ export const configGroups = [
   { title: 'Ventas y compras', items: ['condicion_pago', 'metodo_pago', 'transportista'] },
   { title: 'Seguridad', items: ['usuario', 'sesion'] },
 ];
+
+/** Código interno a partir del nombre: «Rotura o derrame» → ROTURA_O_DERRAME (único entre los existentes). */
+export function codeFromName(name, taken = []) {
+  let code = String(name || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase()
+    .replace(/[^A-Z]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 27);
+  if (code.length < 3) code = (code + '___').slice(0, 3);
+  const used = new Set(taken.map(String));
+  if (!used.has(code)) return code;
+  for (let n = 2; ; n += 1) { const candidate = `${code}_${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[(n - 2) % 26]}`; if (!used.has(candidate)) return candidate; }
+}
+/** Siguiente código de una secuencia: UB-01, UB-02… a partir de los códigos existentes. */
+export function nextSequence(prefix, codes = []) {
+  const max = codes.reduce((m, c) => { const n = new RegExp(`${prefix}(\\d+)(?!\\d)`).exec(String(c)); return n ? Math.max(m, Number(n[1])) : m; }, 0);
+  return prefix + String(max + 1).padStart(2, '0');
+}
 
 /** Convierte el formulario al tipo que espera el servidor. */
 export function toPayload(spec, values) {

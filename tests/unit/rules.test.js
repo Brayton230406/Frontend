@@ -28,9 +28,11 @@ describe('validación de producto (espejo del backend)', () => {
     expect(Object.keys(e).sort()).toEqual(['id_marca', 'nombre', 'precio_base', 'sku']);
   });
   it('publicado exige precio mayor que cero', () => expect(validateProduct({ ...ok, precio_base: '0' }).precio_base).toMatch(/mayor que cero/));
-  it('proveedores con costo y sin duplicados', () => {
-    const e = validateProduct({ ...ok, proveedores: [{ id_proveedor: '3', costo: '' }, { id_proveedor: '3', costo: '1.00' }] });
-    expect(e['proveedores.0.costo']).toBeTruthy();
+  it('proveedores con empaque, precio del empaque y sin duplicados', () => {
+    const e = validateProduct({ ...ok, proveedores: [{ id_proveedor: '3', id_empaque: '', costo_empaque: '' }, { id_proveedor: '3', id_empaque: '2', costo_empaque: '5.00' }] });
+    expect(e['proveedores.0.id_empaque']).toBeTruthy();
+    expect(e['proveedores.0.costo_empaque']).toBeTruthy();
+    expect(e['proveedores.1.costo_empaque']).toBeUndefined();
     expect(e.proveedores).toMatch(/dos veces/);
   });
   it('compuesto exige modo y componentes enteros', () => {
@@ -38,10 +40,9 @@ describe('validación de producto (espejo del backend)', () => {
     expect(e.modo_compuesto).toBeTruthy();
     expect(e['componentes.0.cantidad']).toBeTruthy();
   });
-  it('stock inicial con caducidad futura y ubicación', () => {
-    const e = validateProduct({ ...ok, requiere_caducidad_efectiva: true, stock_inicial: { cantidad: 5, id_ubicacion: '', lote: { fecha_caducidad: '' } } }, { today: '2026-12-07' });
-    expect(e['stock_inicial.id_ubicacion']).toBeTruthy();
-    expect(e['stock_inicial.lote.fecha_caducidad']).toMatch(/exige/);
+  it('el SKU es automático al crear: vacío es válido, mal formado no', () => {
+    expect(validateProduct({ ...ok, sku: '' }).sku).toBeUndefined();
+    expect(validateProduct({ ...ok, sku: 'a b' }).sku).toBeTruthy();
   });
 });
 

@@ -13,7 +13,7 @@ import { useAsync } from '../../composables/useAsync.js';
 import { useForm } from '../../composables/useForm.js';
 import { useOptions, invalidateOptions } from '../../composables/useOptions.js';
 import { confirmAction, notify } from '../../composables/useFeedback.js';
-import { configTables, toPayload, validateConfig } from '../../lib/config-tables.js';
+import { configTables, toPayload, validateConfig, codeFromName, nextSequence } from '../../lib/config-tables.js';
 import { formatDateTime } from '../../lib/format.js';
 
 const route = useRoute();
@@ -52,6 +52,13 @@ const filtered = computed(() => {
   return rows.data.value.filter(r => spec.value.columns.some(c => String(label(c, r[c.name])).toLowerCase().includes(q)));
 });
 
+// Códigos que el usuario no tiene que inventar: se generan solos al crear y no cambian al editar.
+const creating = computed(() => editing.value && !editing.value[spec.value?.key]);
+function autoValue(c) {
+  if (c.auto === 'nombre') return codeFromName(form.values.nombre, rows.data.value.map(r => r[c.name]));
+  if (c.auto === 'secuencia') return nextSequence('UB-', refOptions('ubicaciones').map(o => o.codigo || o.label));
+  return '';
+}
 const editing = ref(null);
 const form = useForm({}, { validate: v => validateConfig(spec.value, v) });
 function open(row = null) {
@@ -61,8 +68,10 @@ function open(row = null) {
 async function save() {
   const s = spec.value;
   const id = editing.value[s.key];
+  if (!id) s.columns.filter(c => c.auto).forEach(c => { form.values[c.name] = autoValue(c); });
   const r = await form.submit(async v => {
     const data = toPayload(s, v);
+    if (id) s.columns.filter(c => c.auto).forEach(c => delete data[c.name]);
     if (s.source === 'ext') {
       if (s.key === 'id_categoria') return await createConfig('categoria_config', { ...data, id_categoria: String(id) });
       return id ? await updateConfig(route.params.tabla, id, data) : await createConfig(route.params.tabla, data);
@@ -128,6 +137,8 @@ const active = row => !row.revocada_en && new Date(row.expiracion) > new Date();
       <p v-if="form.formError.value" class="alert alert-danger" role="alert">{{ form.formError.value }}</p>
       <template v-for="c in spec.columns" :key="c.name">
         <p v-if="c.readonly" class="small"><strong>{{ c.label }}:</strong> {{ label(c, editing[c.name]) }}</p>
+        <p v-else-if="c.auto" class="small" style="margin:0"><strong>{{ c.label }}:</strong> {{ creating ? (autoValue(c) || 'se genera al escribir el nombre') : editing[c.name] }} <span class="text-body-secondary">· automático{{ creating ? '' : ', no cambia' }}</span>
+          <span v-if="form.errors[c.name]" class="invalid-feedback field-error d-block">{{ form.errors[c.name] }}</span></p>
         <label v-else-if="c.type === 'bool'" class="check"><input v-model="form.values[c.name]" class="form-check-input" type="checkbox"> {{ c.label }}</label>
         <FormField v-else :id="'cfg-' + c.name" v-slot="{ attrs }" :label="c.label" :hint="c.hint" :error="form.errors[c.name]" :required="c.required">
           <select v-if="c.choices" v-bind="attrs" v-model="form.values[c.name]" class="form-select"><option v-for="[v, l] in c.choices" :key="v" :value="v">{{ l }}</option></select>

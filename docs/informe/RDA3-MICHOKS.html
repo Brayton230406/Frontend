@@ -127,7 +127,7 @@
   <li>Valores históricos: si un proveedor, motivo o categoría se desactiva, deja de ofrecerse para registros nuevos. En los registros que ya lo usan, se sigue mostrando como «Nombre (inactivo)» (<code>selectableOptions</code>), así que nada se pierde al editar.</li>
   <li>Validación en tres capas: <code>lib/validation.js</code> (cliente), validadores del servidor que devuelven <code>fields</code>, y restricciones CHECK/UNIQUE/FK traducidas al campo (<code>errors.js</code>). <code>FormField</code> enlaza ayuda y error con <code>aria-describedby</code> y <code>aria-invalid</code>, y el foco va al primer campo inválido.</li>
   <li><code>useForm</code> evita el doble envío, conserva los datos si el servidor falla y muestra el error general. Las acciones destructivas usan <code>ConfirmDialog</code>. El formulario de producto avisa si sales con cambios sin guardar (<code>onBeforeRouteLeave</code>).</li>
-  <li>El producto y su stock inicial se guardan en una sola transacción: si falla el lote, no queda un producto a medias.</li>
+  <li>El producto, sus proveedores con empaque y precio, y el SKU asignado se guardan en una sola transacción; el SKU se reserva con un bloqueo consultivo, así dos altas simultáneas nunca reciben el mismo número.</li>
 </ul>
 
 <h2>6. Configuración y reglas del servidor</h2>
@@ -172,11 +172,12 @@
   <tr><th>Principio</th><th>Pantalla concreta</th><th>Cómo se aplica</th></tr>
   <tr><td>Visibilidad del estado del sistema</td><td>Productos → formulario (captura 02)</td><td>La lista de comprobación indica si el producto está En venta, Agotado u Oculto y qué falta.</td></tr>
   <tr><td>Prevención de errores</td><td>Inventario → Registrar ajuste</td><td>El motivo Caducidad solo se ofrece para lotes vencidos, la cantidad tiene como máximo lo disponible del lote y el botón se bloquea durante el envío.</td></tr>
-  <tr><td>Ayudar a reconocer, diagnosticar y recuperarse</td><td>Formulario con SKU duplicado (captura 03)</td><td>El error aparece junto al campo con texto en lenguaje de negocio, el foco va a ese campo y los datos se conservan.</td></tr>
-  <tr><td>Reconocer antes que recordar</td><td>Selectores de búsqueda (SearchSelect)</td><td>Nombres de negocio, búsqueda sin tildes y teclado; nunca se escriben IDs.</td></tr>
+  <tr><td>Ayudar a reconocer, diagnosticar y recuperarse</td><td>Formulario de producto con datos incompletos (captura 03)</td><td>El error aparece junto al campo con texto en lenguaje de negocio, el foco va a ese campo y los datos se conservan.</td></tr>
+  <tr><td>Reconocer antes que recordar</td><td>Selectores de búsqueda (SearchSelect) y códigos automáticos</td><td>Nombres de negocio, búsqueda sin tildes y teclado; nunca se escriben IDs. El SKU (MCH-0001…), el código del proveedor, el código de lote (L-AAAAMMDD-NN), el código de ubicación (UB-01…) y el código de los motivos de ajuste se generan solos.</td></tr>
   <tr><td>Consistencia y estándares</td><td>Todas las tablas del panel</td><td>El mismo patrón de filtros, paginación, estados y botones en todos los módulos.</td></tr>
   <tr><td>Control y libertad del usuario</td><td>Kardex → Corregir (captura 06)</td><td>Se corrige sin borrar: un movimiento compensatorio enlazado y con motivo.</td></tr>
-  <tr><td>Correspondencia con el mundo real</td><td>Compras y Proveedores</td><td>Six pack, jaba y caja como el proveedor los vende; inventario en botellas.</td></tr>
+  <tr><td>Correspondencia con el mundo real</td><td>Producto → Proveedores y Compras</td><td>En el producto se registra cómo lo vende cada proveedor (six pack, jaba, caja) y el precio del empaque; el costo por botella se calcula solo. Al comprar, se proponen el empaque y el último precio pagado, y el lote existente se elige de una lista. El inventario siempre en botellas.</td></tr>
+  <tr><td>Flexibilidad y minimalismo</td><td>Nuevo producto</td><td>Se quitó el «stock inicial»: el stock entra solo por una compra al proveedor, con costo, lote y Kardex. Tras crear el producto, un botón lleva a «Registrar su primera compra».</td></tr>
   <tr><td>Accesibilidad (WCAG 2.1 AA)</td><td>Catálogo, panel, formularios y móvil (capturas 08–09)</td><td>axe-core sin fallas graves ni críticas; diálogos nativos, foco visible, contraste revisado y menú usable en móvil.</td></tr>
 </table>
 
@@ -338,7 +339,7 @@ const r = await form.submit(() => registerPurchase(body));</code></pre>
 <div class="grid">
   <figure><img src="../evidencias/01-catalogo-cliente.png"><figcaption>01 · Catálogo del cliente: precio y disponibilidad, sin costos ni proveedores.</figcaption></figure>
   <figure><img src="../evidencias/02-producto-guardado-diagnostico.png"><figcaption>02 · Producto guardado con diagnóstico de publicación.</figcaption></figure>
-  <figure><img src="../evidencias/03-error-por-campo.png"><figcaption>03 · Error junto al campo (SKU duplicado) con los datos conservados.</figcaption></figure>
+  <figure><img src="../evidencias/03-error-por-campo.png"><figcaption>03 · Errores junto al campo (precio inválido y empaque del proveedor sin elegir) con los datos conservados.</figcaption></figure>
   <figure><img src="../evidencias/04-inventario-lotes-fefo.png"><figcaption>04 · Inventario por lote con el orden de salida FEFO.</figcaption></figure>
   <figure><img src="../evidencias/05-ajuste-caducidad-resultado.png"><figcaption>05 · Baja por caducidad registrada.</figcaption></figure>
   <figure><img src="../evidencias/06-kardex-filtrado.png"><figcaption>06 · Kardex filtrado con documento, motivo y saldo.</figcaption></figure>
@@ -374,13 +375,13 @@ const r = await form.submit(() => registerPurchase(body));</code></pre>
 <h3>Registrar un producto nuevo</h3>
 <ol>
   <li>Panel → <strong>Productos</strong> → <strong>+ Nuevo producto</strong>.</li>
-  <li>Completa SKU, nombre, marca y <strong>presentación</strong>. Si no existe, usa «+ Nueva» junto al selector: se crea y queda elegida.</li>
+  <li>Completa nombre, marca y <strong>presentación</strong>. Si no existe, usa «+ Crear» junto al selector: se crea y queda elegida. El <strong>SKU es automático</strong> (sigue la secuencia MCH-0001, MCH-0002…).</li>
   <li>Elige categorías. La política de salida (FEFO/FIFO) y si exige caducidad se heredan; cámbialas solo si el producto es una excepción.</li>
-  <li>Agrega al menos un <strong>proveedor</strong> con su costo. Para una caja, elige «Compuesto», su modo y los componentes.</li>
-  <li>Opcional: stock inicial con lote, caducidad y ubicación. Guarda y revisa la lista de comprobación: te dice si queda <em>En venta</em> o qué falta.</li>
+  <li>Agrega el <strong>proveedor</strong>, <em>¿cómo te lo vende?</em> (unidad, six pack, jaba, caja) y el precio de ese empaque: el sistema muestra el costo por botella. Para una caja, elige «Compuesto», su modo y los componentes.</li>
+  <li>Guarda y revisa la lista de comprobación: te dice si queda <em>En venta</em> o qué falta. Si aún no tiene stock, pulsa <strong>«Registrar su primera compra»</strong>.</li>
 </ol>
 <h3>Recibir mercadería</h3>
-<ol><li><strong>Compras</strong> → «Compra recibida» (o confirma una orden y recíbela después). Indica el proveedor, el empaque (six pack, jaba) y la cantidad de paquetes; el sistema calcula las botellas.</li><li>Para productos con caducidad, registra el lote y su fecha. El Kardex muestra la ENTRADA con costo unitario.</li></ol>
+<ol><li><strong>Compras</strong> → elige el proveedor: se listan los productos que te vende. Al elegir el producto se proponen solos el empaque y el último precio; solo indicas cuántos empaques llegaron.</li><li>Lote: «Lote nuevo (automático)» genera el código L-AAAAMMDD-NN; si llegó más del mismo lote, elígelo de la lista. Para productos con caducidad indica la fecha. El Kardex muestra la ENTRADA con costo unitario.</li></ol>
 <h3>Dar de baja un lote vencido</h3>
 <ol><li><strong>Inventario</strong> → busca el producto → el lote aparece como «Vencido».</li><li>«Registrar ajuste» → motivo <strong>Caducidad</strong> → cantidad (máximo, lo disponible del lote) → observación → Guardar. Puedes hacer doble clic sin miedo: se registra una sola vez.</li></ol>
 <h3>Encontrar y corregir un movimiento</h3>
@@ -451,7 +452,7 @@ const r = await form.submit(() => registerPurchase(body));</code></pre>
 <ol class="script">
   <li><strong>Contexto (30 s).</strong> MICHOKS, problema de RDA 3: inventario confiable y panel usable. Arquitectura en una frase: SPA Vue → API REST → PostgreSQL, desplegadas por separado en Render.</li>
   <li><strong>Seguridad primero (45 s).</strong> Sin sesión, <code>/admin</code> redirige a ingresar; con cliente, «sin permiso»; y aunque se salte la guarda, la API responde 401/403.</li>
-  <li><strong>Tarea 1 (1 min 30 s).</strong> Registrar un producto con presentación nueva creada en el momento y un proveedor real. Provocar un SKU duplicado: error junto al campo y datos conservados. Mostrar el diagnóstico: Agotado → falta stock.</li>
+  <li><strong>Tarea 1 (1 min 30 s).</strong> Registrar un producto con presentación nueva creada en el momento y un proveedor real. El SKU y los códigos se asignan solos. Provocar un error (precio con tres decimales): aparece junto al campo y los datos se conservan. Mostrar el diagnóstico: Agotado → falta stock.</li>
   <li><strong>Compra y Kardex (1 min).</strong> Recibir una jaba de 12: 12 botellas, costo unitario = costo/12 y lote con caducidad. Kardex: ENTRADA. Vender 6 demuestra que media jaba no se pierde.</li>
   <li><strong>FEFO vs FIFO (1 min).</strong> Coca-Cola: sale el lote que vence antes aunque haya ingresado después. Whisky: sale el que ingresó antes.</li>
   <li><strong>Tarea 2 (1 min).</strong> Lote vencido → ajuste por Caducidad con doble clic → un solo movimiento.</li>
