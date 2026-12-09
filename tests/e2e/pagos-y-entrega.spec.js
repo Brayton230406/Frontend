@@ -91,7 +91,7 @@ test('tarjeta simulada con entrega: pedido Pagado y factura con entrega, saldada
   await expect(dialog.getByLabel('Tarifa de entrega')).toHaveValue(/\d+/);
   await expect(dialog.getByLabel('Tarifa de entrega').locator('option:checked')).toHaveText(/Cobertura MICHOKS · USD 3\.00/);
   await expect(dialog.getByLabel('Entrega desde')).not.toHaveValue('');
-  await dialog.getByLabel('Transportista').selectOption({ index: 1 });
+  await dialog.getByLabel('Transportista').selectOption({ label: 'Reparto MICHOKS' });
   await dialog.getByLabel('Guía (opcional)').fill('GUIA-' + stamp);
   await dialog.getByRole('button', { name: 'Despachar' }).click();
   await expect(dialog).toHaveCount(0);

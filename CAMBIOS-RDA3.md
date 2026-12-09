@@ -131,6 +131,12 @@ Se encontraron al recorrer producción con el producto Puntas, la compra #12 y e
 - **Validación en pantalla:** transportista obligatorio, y la ventana debe terminar después de empezar.
 - **Pruebas:** `pagos-y-entrega.spec.js` ahora despacha y entrega el pedido a domicilio desde el panel. e2e 15/15 y flujo desde cero 11/11.
 
+## Transportista estándar en la prueba de entrega (9 de diciembre de 2026)
+
+- **Corrección en `pagos-y-entrega.spec.js`:** elige el transportista «Reparto MICHOKS», que crea la migración del backend, en lugar de «la primera opción».
+- **Causa del fallo:** en la base limpia del CI no había transportistas y la prueba fallaba.
+- **Verificación:** réplica local del CI con 15 pruebas pasadas y 11 omitidas.
+
 ## Pendiente
 
 - Completar proveedor y costo de los productos importados (hoy figuran «Sin proveedor»).
